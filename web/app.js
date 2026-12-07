@@ -7,7 +7,7 @@ const ICONS={"clock":"<svg class=\"ui-icon\" viewBox=\"0 0 24 24\" fill=\"none\"
 function iconMarkup(name){const template=document.createElement('template');template.innerHTML=ICONS[name]||ICONS.chat;return template.content.cloneNode(true)}
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
-const APP_VERSION='0.6.2';
+const APP_VERSION='0.6.3';
 let bootMode=true,bootRetryTimer=null,introReady=Promise.resolve();
 const authEnded=e=>e.status===401||(e.status===403&&e.message==='Owner access required');
 const withSessionLock=fn=>navigator.locks?.request?navigator.locks.request('wise-session',fn):fn();

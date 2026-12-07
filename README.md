@@ -63,3 +63,6 @@ Custom vector WISE AI wordmark on splash, login, sidebar and header (original W 
 
 ## Core 0.6.2
 Approved distressed WISE AI lettering extracted from the accepted artwork as a small embedded monochrome alpha mask; no external font or video needed for the wordmark. The original W logo geometry is preserved and enlarged on the splash. Six bats fly together while the complete smaller title descends in one motion; the W draws more slowly. The animated first launch lasts 3.2 seconds minimum while secure session restoration proceeds concurrently. Reduced-motion and repeat-session static splash remain. No AI, database, authentication or chat behavior changed.
+
+## Core 0.6.3
+Symbol-only WISE startup and home header; original W drawing retained. Six bats swoop around the symbol, fade into darkness, then leave only the original W. The sidebar/login retain the approved horror wordmark. Existing 3.2-second first-launch timing, static repeat-session splash, reduced-motion handling, secure session restoration, and dark/light themes remain unchanged. No AI or database changes.
