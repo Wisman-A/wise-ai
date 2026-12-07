@@ -36,3 +36,6 @@ Concise language-aware responses, optional device TTS, keyboard-aware main navig
 
 ## Core 0.5.3
 Response actions: copy, session-only feedback, device read-aloud, explicit native text sharing, private branch, and latest-reply retry (updates only after successful inference). Chat sharing is text, not a public hosted link. Header voice mode is turn-based browser speech recognition and synthesis, not realtime streaming. Original branch remains intact. No database changes.
+
+## Core 0.5.4
+More is a dedicated searchable card grid with existing tools and honest unavailable states. Dot is a separate private chat, identified by reserved title, using the existing Gemma engine and a planning prompt; it cannot run background tasks. The two chat views are retained in memory when switching. No schema changes. Voice remains device/browser dependent.
