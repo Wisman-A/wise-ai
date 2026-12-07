@@ -58,7 +58,8 @@ if(action==='login'){if(!(req.headers.get('Content-Type')||'').startsWith('appli
 else{const rt=refreshCookie(req);if(!rt)return response({error:'Sign in required'},401);r=await auth('refresh_token',{refresh_token:rt})}
 if(!r.ok){let err={};try{err=await r.json()}catch{}const invalid=['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','invalid_grant','user_not_found','user_banned'].includes(err.error_code||err.code||err.error);if(action==='refresh'&&(invalid||r.status===401))return response({error:'Session expired or revoked'},401,'');if(action==='login'&&[400,401,403,422].includes(r.status))return response({error:'Sign-in failed'},401);return response({error:'Authentication temporarily unavailable'},r.status===429?429:503)}
 const data=await r.json();if(!data.access_token||!data.refresh_token||!data.user?.id)return response({error:'Authentication temporarily unavailable'},503);
-if(!await owner(data)){await revoke(data.access_token);return response({error:'Owner access required'},403,'')}
+let allowed;try{allowed=await owner(data)}catch{if(action==='refresh')return response({error:'Owner verification temporarily unavailable'},503,data.refresh_token);return response({error:'Owner verification temporarily unavailable'},503)}
+if(!allowed){await revoke(data.access_token);return response({error:'Owner access required'},403,'')}
 return response({access_token:data.access_token,expires_in:data.expires_in,user:{id:data.user.id}},200,data.refresh_token);
 }catch{return response({error:'Connection unavailable. Try again.'},503)}
 }};

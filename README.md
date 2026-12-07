@@ -51,3 +51,6 @@ Swahili speech uses the server-side ELEVENLABS_API_KEY secret and eleven_v3, wit
 
 ## Core 0.5.8
 True-black OLED dark palette across Home, sidebar, Dot, More, composer and voice call. Light-mode palette, layouts, authentication, database and AI integrations unchanged. Browser/PWA theme color updated.
+
+## Core 0.5.9
+Startup displays the original WISE logo instead of a sign-in flash while the existing secure cookie is verified. Temporary connection errors stay on the startup screen with retry; confirmed missing/expired/revoked sessions or explicit sign-out show login. Owner checks and secure rolling cookie remain. Preserve a rotated refresh cookie on transient owner verification failure without granting workspace access. No password storage or new session duration. Automatic retry on startup and network recovery. No UI theme, AI or database changes.
