@@ -21,3 +21,6 @@ The dashboard is locked until email/password authentication succeeds AND the sig
 
 ## Cloudflare Workers deployment
 Use the separate `wise-ai` Worker connected to this repository's main branch. Leave build command blank, use `npx wrangler deploy` and repository root as working directory. Wrangler serves `./web` static assets, including security headers. No ONYARO configuration is used.
+
+## Core 0.4.2 — persistent owner session and automatic safe updates
+Same-origin Worker session endpoints validate owner access and hold the rotating refresh token in a Secure, HttpOnly, SameSite=Strict cookie with a rolling 30-day lifetime. The frontend holds only the short-lived access token in memory. Auth requests use a browser lock where supported. Session restoration happens on launch, refresh before token expiry, and reconnection after network loss. Logout revokes the current Supabase session where possible. Valid sessions can still end due to revocation, cookie deletion or server session policies. Version polling every 60 seconds checks a noncached version manifest and reloads only when not busy, no draft/password is present and no sidebar is open; active chat selection is restored after the reload. First deployment of this version requires one sign-in and a navigation/reload from older clients. No database changes.

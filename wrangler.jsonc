@@ -2,7 +2,12 @@
   "name": "wise-ai",
   "compatibility_date": "2026-12-07",
   "assets": {
-    "directory": "./web"
+    "directory": "./web",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/session/*"
+    ]
   },
-  "workers_dev": true
+  "workers_dev": true,
+  "main": "worker.js"
 }

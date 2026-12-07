@@ -1,0 +1,24 @@
+const BASE='https://egdzrzuchlayvdhecipw.supabase.co';
+const KEY='sb_publishable_IWpMW4KlCw9WzpuWyiGT8Q_zISoAFzr';
+const COOKIE='__Host-wise_session';
+const cookie=(value,age)=>COOKIE+'='+encodeURIComponent(value)+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
+function response(data,status=200,refresh){const headers=new Headers({'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});if(refresh!==undefined)headers.append('Set-Cookie',cookie(refresh,refresh?60*60*24*30:0));return new Response(JSON.stringify(data),{status,headers})}
+function refreshCookie(req){const part=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));try{return part?decodeURIComponent(part.slice(COOKIE.length+1)):''}catch{return ''}}
+async function auth(grant,body){return fetch(BASE+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)})}
+async function owner(data){const r=await fetch(BASE+'/rest/v1/wise_owner?select=user_id&user_id=eq.'+encodeURIComponent(data.user.id),{headers:{apikey:KEY,Authorization:'Bearer '+data.access_token},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Owner check unavailable');const rows=await r.json();return Array.isArray(rows)&&rows.length===1}
+async function revoke(token){if(!token)return;try{await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)})}catch{}}
+export default {async fetch(req,env){
+const url=new URL(req.url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
+if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
+const action=url.pathname.split('/').pop();if(!['login','refresh','logout'].includes(action))return response({error:'Not found'},404);
+try{
+if(action==='logout'){const token=req.headers.get('Authorization')?.replace(/^Bearer /,'');if(token)await revoke(token);else{const rt=refreshCookie(req);if(rt){const r=await auth('refresh_token',{refresh_token:rt});if(r.ok)await revoke((await r.json()).access_token)}}return response({ok:true},200,'')}
+let r;
+if(action==='login'){if(!(req.headers.get('Content-Type')||'').startsWith('application/json'))return response({error:'Invalid request'},400);if(Number(req.headers.get('Content-Length')||0)>16384)return response({error:'Invalid request'},413);const raw=await req.text();if(raw.length>16384)return response({error:'Invalid request'},413);const {email,password}=JSON.parse(raw);if(typeof email!=='string'||typeof password!=='string'||!email||!password)return response({error:'Invalid credentials'},400);r=await auth('password',{email,password})}
+else{const rt=refreshCookie(req);if(!rt)return response({error:'Sign in required'},401);r=await auth('refresh_token',{refresh_token:rt})}
+if(!r.ok){let err={};try{err=await r.json()}catch{}const invalid=['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','invalid_grant','user_not_found','user_banned'].includes(err.error_code||err.code||err.error);if(action==='refresh'&&(invalid||r.status===401))return response({error:'Session expired or revoked'},401,'');if(action==='login'&&[400,401,403,422].includes(r.status))return response({error:'Sign-in failed'},401);return response({error:'Authentication temporarily unavailable'},r.status===429?429:503)}
+const data=await r.json();if(!data.access_token||!data.refresh_token||!data.user?.id)return response({error:'Authentication temporarily unavailable'},503);
+if(!await owner(data)){await revoke(data.access_token);return response({error:'Owner access required'},403,'')}
+return response({access_token:data.access_token,expires_in:data.expires_in,user:{id:data.user.id}},200,data.refresh_token);
+}catch{return response({error:'Connection unavailable. Try again.'},503)}
+}};
