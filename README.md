@@ -39,3 +39,6 @@ Response actions: copy, session-only feedback, device read-aloud, explicit nativ
 
 ## Core 0.5.4
 More is a dedicated searchable card grid with existing tools and honest unavailable states. Dot is a separate private chat, identified by reserved title, using the existing Gemma engine and a planning prompt; it cannot run background tasks. The two chat views are retained in memory when switching. No schema changes. Voice remains device/browser dependent.
+
+## Core 0.5.5
+Context-sensitive conversational tone and emoji guidance for both Home and Dot, within the existing single inference request. No extra model calls or mood profiling/storage. Emotional cues are tentative; serious or professional discussions avoid decorative emoji. Explicit user preferences take precedence. Dot instructions are merged into a single system message for model compatibility. No database or UI changes.
