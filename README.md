@@ -54,3 +54,6 @@ True-black OLED dark palette across Home, sidebar, Dot, More, composer and voice
 
 ## Core 0.5.9
 Startup displays the original WISE logo instead of a sign-in flash while the existing secure cookie is verified. Temporary connection errors stay on the startup screen with retry; confirmed missing/expired/revoked sessions or explicit sign-out show login. Owner checks and secure rolling cookie remain. Preserve a rotated refresh cookie on transient owner verification failure without granting workspace access. No password storage or new session duration. Automatic retry on startup and network recovery. No UI theme, AI or database changes.
+
+## Core 0.6.0
+Smart greetings for Africa/Dar_es_Salaam time, fixed Tanzania holidays and calculated Easter. Lunar holidays are not predicted until officially verified dates are added. No greeting API calls. Smart Memory settings allow owner to add/edit/delete and toggle recall. Existing RLS and tables; no schema changes. Opt-in recall uses relevant saved entries and limited recent cross-chat user text on explicit recall requests, within the existing inference. Not automatic extraction or full-history semantic search. Deleting a saved memory does not delete original conversations. Do not save credentials.
