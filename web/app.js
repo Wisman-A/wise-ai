@@ -7,7 +7,7 @@ const ICONS={"clock":"<svg class=\"ui-icon\" viewBox=\"0 0 24 24\" fill=\"none\"
 function iconMarkup(name){const template=document.createElement('template');template.innerHTML=ICONS[name]||ICONS.chat;return template.content.cloneNode(true)}
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
-const APP_VERSION='0.6.1';
+const APP_VERSION='0.6.2';
 let bootMode=true,bootRetryTimer=null,introReady=Promise.resolve();
 const authEnded=e=>e.status===401||(e.status===403&&e.message==='Owner access required');
 const withSessionLock=fn=>navigator.locks?.request?navigator.locks.request('wise-session',fn):fn();
@@ -34,7 +34,7 @@ let swipe=null;
 document.addEventListener('touchstart',e=>{if(!session||!mobile.matches||e.touches.length!==1){swipe=null;return}const t=e.touches[0],open=document.body.classList.contains('open');swipe=(open||t.clientX<28)&&!e.target.closest('input,textarea,select')?{x:t.clientX,y:t.clientY,open}:null},{passive:true});
 document.addEventListener('touchcancel',()=>{swipe=null},{passive:true});
 document.addEventListener('touchend',e=>{if(!swipe||!e.changedTouches.length)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.6){if(!swipe.open&&dx>0)sidebar(true);if(swipe.open&&dx<0)sidebar(false)}swipe=null},{passive:true});
-function playIntro(){const splash=$('wiseSplash');splash.hidden=false;let animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;try{if(sessionStorage.getItem('wise-intro-seen'))animate=false;sessionStorage.setItem('wise-intro-seen','1')}catch{}splash.classList.toggle('boot-static',!animate);introReady=animate?new Promise(resolve=>setTimeout(resolve,2300)):Promise.resolve()}
+function playIntro(){const splash=$('wiseSplash');splash.hidden=false;let animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;try{if(sessionStorage.getItem('wise-intro-seen'))animate=false;sessionStorage.setItem('wise-intro-seen','1')}catch{}splash.classList.toggle('boot-static',!animate);introReady=animate?new Promise(resolve=>setTimeout(resolve,3200)):Promise.resolve()}
 function bootStatus(message,retry=false){$('bootStatus').textContent=message;$('bootRetry').hidden=!retry}
 function finishBoot(){clearTimeout(bootRetryTimer);bootMode=false;$('wiseSplash').hidden=true}
 $('bootRetry').onclick=()=>restoreSession();

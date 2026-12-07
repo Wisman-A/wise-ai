@@ -60,3 +60,6 @@ Smart greetings for Africa/Dar_es_Salaam time, fixed Tanzania holidays and calcu
 
 ## Core 0.6.1
 Custom vector WISE AI wordmark on splash, login, sidebar and header (original W symbol retained). Sora headings and Inter body via Google Fonts with local system fallbacks; fonts require network on first load, no AI credits. One emoji and an accessible time/holiday color per greeting; black OLED and light themes preserved. No data, memory, session or AI engine changes.
+
+## Core 0.6.2
+Approved distressed WISE AI lettering extracted from the accepted artwork as a small embedded monochrome alpha mask; no external font or video needed for the wordmark. The original W logo geometry is preserved and enlarged on the splash. Six bats fly together while the complete smaller title descends in one motion; the W draws more slowly. The animated first launch lasts 3.2 seconds minimum while secure session restoration proceeds concurrently. Reduced-motion and repeat-session static splash remain. No AI, database, authentication or chat behavior changed.
