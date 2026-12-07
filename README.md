@@ -57,3 +57,6 @@ Startup displays the original WISE logo instead of a sign-in flash while the exi
 
 ## Core 0.6.0
 Smart greetings for Africa/Dar_es_Salaam time, fixed Tanzania holidays and calculated Easter. Lunar holidays are not predicted until officially verified dates are added. No greeting API calls. Smart Memory settings allow owner to add/edit/delete and toggle recall. Existing RLS and tables; no schema changes. Opt-in recall uses relevant saved entries and limited recent cross-chat user text on explicit recall requests, within the existing inference. Not automatic extraction or full-history semantic search. Deleting a saved memory does not delete original conversations. Do not save credentials.
+
+## Core 0.6.1
+Custom vector WISE AI wordmark on splash, login, sidebar and header (original W symbol retained). Sora headings and Inter body via Google Fonts with local system fallbacks; fonts require network on first load, no AI credits. One emoji and an accessible time/holiday color per greeting; black OLED and light themes preserved. No data, memory, session or AI engine changes.
