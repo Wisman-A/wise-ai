@@ -27,3 +27,6 @@ Same-origin Worker session endpoints validate owner access and hold the rotating
 
 ## Core 0.5.0
 Qwen3 Workers AI endpoint, owner-checked, recent conversation context and stored assistant replies. Inference is disabled until runtime variable WISE_FREE_PLAN_CONFIRMED=true is explicitly set after verifying Workers Free and accepting cloud processing of conversation context. Do not enable on a paid account. Existing provider registry remains disabled. No schema changes. Deployment needs AI binding permission. Plain-text replies, no automatic inference retries.
+
+## Core 0.5.1
+Replace retired Qwen3-30B-A3B with Cloudflare-hosted Google Gemma 4 26B A4B, with thinking disabled for routine chat. Preserve the explicit free-plan guard and existing runtime settings. Inference errors are categorized without logging prompts or tokens. No database changes.

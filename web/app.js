@@ -7,7 +7,7 @@ const ICONS={"menu":"<svg class=\"ui-icon\" viewBox=\"0 0 24 24\" fill=\"none\" 
 function iconMarkup(name){const template=document.createElement('template');template.innerHTML=ICONS[name]||ICONS.chat;return template.content.cloneNode(true)}
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
-const APP_VERSION='0.5.0';
+const APP_VERSION='0.5.1';
 const withSessionLock=fn=>navigator.locks?.request?navigator.locks.request('wise-session',fn):fn();
 async function sessionAPI(action,body,token){const headers={'X-Wise-Session':'1','Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await fetch('/api/session/'+action,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(body||{}),signal:AbortSignal.timeout(25000)});let data={};try{data=await r.json()}catch{}if(!r.ok){const err=Error(data.error||'Connection unavailable.');err.status=r.status;throw err}if(action!=='logout'&&(!data.access_token||!data.user?.id))throw Error('Session service unavailable');return data}
 function scheduleRefresh(delay){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(!session)return;renewSession(true).catch(e=>{if(session){status('Connection interrupted · retrying automatically');scheduleRefresh(30000)}})},Math.max(1000,delay))}
