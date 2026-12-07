@@ -7,8 +7,33 @@ function refreshCookie(req){const part=(req.headers.get('Cookie')||'').split(';'
 async function auth(grant,body){return fetch(BASE+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)})}
 async function owner(data){const r=await fetch(BASE+'/rest/v1/wise_owner?select=user_id&user_id=eq.'+encodeURIComponent(data.user.id),{headers:{apikey:KEY,Authorization:'Bearer '+data.access_token},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Owner check unavailable');const rows=await r.json();return Array.isArray(rows)&&rows.length===1}
 async function revoke(token){if(!token)return;try{await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)})}catch{}}
+const MODEL='@cf/qwen/qwen3-30b-a3b-fp8';
+async function aiRoute(req,env,url){
+ if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
+ const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
+ const headers={apikey:KEY,Authorization:'Bearer '+token};
+ try{
+ const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
+ const enabled=env.WISE_FREE_PLAN_CONFIRMED==='true'&&!!env.AI;
+ if(url.pathname==='/api/ai/status')return response({enabled,model:enabled?'Qwen3':null});
+ if(url.pathname!=='/api/ai/chat')return response({error:'Not found'},404);
+ if(!enabled)return response({error:'AI is paused until the Free plan is confirmed.'},503);
+ const raw=await req.text();if(raw.length>1000)return response({error:'Invalid request'},400);const {chatId}=JSON.parse(raw);
+ if(typeof chatId!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(chatId))return response({error:'Invalid chat'},400);
+ const r=await fetch(BASE+'/rest/v1/wise_messages?select=role,content,created_at&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&order=created_at.desc&limit=14',{headers,signal:AbortSignal.timeout(15000)});if(!r.ok)return response({error:'Could not load chat'},503);
+ const rows=await r.json();if(!Array.isArray(rows)||!rows.length||rows[0].role!=='user')return response({error:'No unanswered user message'},409);
+ if(typeof rows[0].content!=='string'||rows[0].content.length>12000)return response({error:'Message exceeds 12,000 characters for AI.'},400);
+ let budget=20000;const history=[];for(const row of rows){if(!['user','assistant'].includes(row.role)||typeof row.content!=='string')continue;if(row.content.length>budget)break;history.unshift({role:row.role,content:row.content});budget-=row.content.length}
+ const result=await env.AI.run(MODEL,{messages:[{role:'system',content:'You are WISE AI, an assistant from WISE STUDIO, powered by Qwen3 hosted on Cloudflare. Reply in the user language including Swahili. Be accurate and honest. You have no browsing or external actions. /no_think'},...history],max_tokens:1200,temperature:0.5});
+ const value=result?.choices?.[0]?.message?.content??result?.response;const answer=typeof value==='string'?value.replace(/<think>[\s\S]*?<\/think>/g,'').trim():'';
+ if(!answer||answer.startsWith('<think>'))return response({error:'Model returned no usable answer. Try a shorter question.'},502);
+ const save=await fetch(BASE+'/rest/v1/wise_messages',{method:'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({user_id:user.id,chat_id:chatId,role:'assistant',content:answer.slice(0,16000)}),signal:AbortSignal.timeout(15000)});if(!save.ok)return response({error:'Answer could not be saved.'},503);
+ const saved=await save.json();return response({message:saved[0],model:'Qwen3'});
+ }catch(e){return response({error:/quota|limit|429|neuron/i.test(String(e?.message||''))?'AI usage limit reached. Try later.':'AI service temporarily unavailable.'},503)}
+}
+
 export default {async fetch(req,env){
-const url=new URL(req.url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
+const url=new URL(req.url);if(url.pathname.startsWith('/api/ai/'))return aiRoute(req,env,url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
 if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
 const action=url.pathname.split('/').pop();if(!['login','refresh','logout'].includes(action))return response({error:'Not found'},404);
 try{

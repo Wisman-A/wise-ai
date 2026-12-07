@@ -5,9 +5,14 @@
     "directory": "./web",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/session/*"
+      "/api/session/*",
+      "/api/ai/*"
     ]
   },
   "workers_dev": true,
-  "main": "worker.js"
+  "main": "worker.js",
+  "ai": {
+    "binding": "AI"
+  },
+  "keep_vars": true
 }
