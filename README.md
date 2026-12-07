@@ -33,3 +33,6 @@ Replace retired Qwen3-30B-A3B with Cloudflare-hosted Google Gemma 4 26B A4B, wit
 
 ## Core 0.5.2
 Concise language-aware responses, optional device TTS, keyboard-aware main navigation, basic safe Markdown, explicit FLUX.1 image generation via More > Images. Shared Workers AI quota; generated images are temporary unless saved. Not web image retrieval, uploaded image analysis, or live voice mode. No schema changes.
+
+## Core 0.5.3
+Response actions: copy, session-only feedback, device read-aloud, explicit native text sharing, private branch, and latest-reply retry (updates only after successful inference). Chat sharing is text, not a public hosted link. Header voice mode is turn-based browser speech recognition and synthesis, not realtime streaming. Original branch remains intact. No database changes.
