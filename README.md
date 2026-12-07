@@ -30,3 +30,6 @@ Qwen3 Workers AI endpoint, owner-checked, recent conversation context and stored
 
 ## Core 0.5.1
 Replace retired Qwen3-30B-A3B with Cloudflare-hosted Google Gemma 4 26B A4B, with thinking disabled for routine chat. Preserve the explicit free-plan guard and existing runtime settings. Inference errors are categorized without logging prompts or tokens. No database changes.
+
+## Core 0.5.2
+Concise language-aware responses, optional device TTS, keyboard-aware main navigation, basic safe Markdown, explicit FLUX.1 image generation via More > Images. Shared Workers AI quota; generated images are temporary unless saved. Not web image retrieval, uploaded image analysis, or live voice mode. No schema changes.
