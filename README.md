@@ -66,3 +66,6 @@ Approved distressed WISE AI lettering extracted from the accepted artwork as a s
 
 ## Core 0.6.3
 Symbol-only WISE startup and home header; original W drawing retained. Six bats swoop around the symbol, fade into darkness, then leave only the original W. The sidebar/login retain the approved horror wordmark. Existing 3.2-second first-launch timing, static repeat-session splash, reduced-motion handling, secure session restoration, and dark/light themes remain unchanged. No AI or database changes.
+
+## Core 0.6.4
+Explicit one-message web search via globe toggle or /search prefix. Requires TAVILY_API_KEY as a server secret and WISE_SEARCH_FREE_CONFIRMED=true only after confirming Tavily Researcher Free, no paid overage. One basic search per requested reply, no automatic search or paid fallback. Only query text is sent to Tavily; avoid private data. Up to five bounded HTTPS source snippets ground the existing model request; links are server-sourced and persisted in reply content. Search failures return explicit errors rather than fabricated current answers. No schema changes; normal chat and session behavior retained. Search and model credits are separate. No live search test until key is configured.
