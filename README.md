@@ -18,3 +18,6 @@ The launch intro draws the original SVG mark with five sequential nodes and thre
 
 ## Core 0.3: owner cloud preview
 The dashboard is locked until email/password authentication succeeds AND the signed-in UUID exists in `public.wise_owner`. No self-registration UI, no secret/service key in the browser. Session access token stays in memory; reload or expiration requires sign-in. The cloud UI saves chats, projects, and manually entered memory; automatic recall and AI calls are disabled. Export is unencrypted JSON; local 0.2 data remains on the device and is not automatically uploaded. The latest 500 messages per chat and 1000 recent chats/projects are displayed; cloud export paginates. The owner must first be created in Supabase Auth and enrolled by a database administrator. Disable public signup in Auth settings before deployment. No live test completed until an owner exists.
+
+## Cloudflare Workers deployment
+Use the separate `wise-ai` Worker connected to this repository's main branch. Leave build command blank, use `npx wrangler deploy` and repository root as working directory. Wrangler serves `./web` static assets, including security headers. No ONYARO configuration is used.
