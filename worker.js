@@ -19,7 +19,16 @@ async function aiRoute(req,env,url){
  if(!['/api/ai/chat','/api/ai/image','/api/ai/speech'].includes(url.pathname))return response({error:'Not found'},404);
  if(!enabled)return response({error:'AI is paused until the Free plan is confirmed.'},503);
  if(url.pathname==='/api/ai/speech'){
- const raw=await req.text();if(raw.length>16000)return response({error:'Speech input too long'},400);const {text,lang}=JSON.parse(raw);if(typeof text!=='string'||!text.trim()||text.length>3000||!['en','es'].includes(lang))return response({error:'Cloud speech supports English and Spanish, up to 3000 characters.'},400);
+ const raw=await req.text();if(raw.length>16000)return response({error:'Speech input too long'},400);const {text,lang}=JSON.parse(raw);if(typeof text!=='string'||!text.trim()||text.length>3000||!['en','es','sw'].includes(lang))return response({error:'Cloud speech supports Swahili, English and Spanish, up to 3000 characters.'},400);
+ if(lang==='sw'){
+ if(!env.ELEVENLABS_API_KEY)return response({error:'Swahili voice secret is missing'},503);
+ const voice=env.ELEVENLABS_VOICE_ID||'JBFqnCBsd6RMkjVDRZzb';
+ if(!/^[A-Za-z0-9]{10,64}$/.test(voice))return response({error:'Invalid voice configuration'},503);
+ const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voice)+'?output_format=mp3_44100_128',{method:'POST',headers:{'xi-api-key':env.ELEVENLABS_API_KEY,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text:text.trim(),model_id:'eleven_v3',language_code:'sw'}),signal:AbortSignal.timeout(45000)});
+ if(!r.ok){let code='';try{const data=await r.json();code=typeof data.detail?.status==='string'?data.detail.status:''}catch{}console.warn('WISE Swahili speech failed',r.status,/^[a-z_]{1,60}$/.test(code)?code:'unknown');return response({error:/quota|credit|limit/.test(code)||r.status===429?'ElevenLabs credit limit or rate limit reached.':r.status===401||r.status===403?'ElevenLabs key or voice access unavailable.': 'Swahili cloud voice unavailable ('+r.status+').'},503)}
+ if(!r.body||!r.headers.get('Content-Type')?.toLowerCase().startsWith('audio/'))return response({error:'Invalid Swahili audio response'},502);
+ return new Response(r.body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ }
  const model=lang==='es'?'@cf/deepgram/aura-2-es':'@cf/deepgram/aura-2-en';const result=await env.AI.run(model,{text:text.trim(),encoding:'mp3'});if(!(result instanceof ReadableStream))return response({error:'Cloud speech unavailable'},502);return new Response(result,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }
  if(url.pathname==='/api/ai/image'){const raw=await req.text();if(raw.length>10000)return response({error:'Image prompt too long'},400);const {prompt}=JSON.parse(raw);if(typeof prompt!=='string'||!prompt.trim()||prompt.length>2048)return response({error:'Enter an image description (max 2048 characters).'},400);const result=await env.AI.run('@cf/black-forest-labs/flux-1-schnell',{prompt:prompt.trim(),steps:4});if(typeof result?.image!=='string'||result.image.length>12000000||!/^[A-Za-z0-9+/=]+$/.test(result.image))return response({error:'Image unavailable'},502);return response({image:result.image,model:'FLUX.1 schnell'})}

@@ -45,3 +45,6 @@ Context-sensitive conversational tone and emoji guidance for both Home and Dot, 
 
 ## Core 0.5.6
 Hands-free sequential voice call UI, automatic listening after playback, language selection, pause/end, 20-turn/10-minute per-call caps, stops on hidden tab. Browser speech recognition (permission required) and Cloudflare Aura-2 cloud speech for English/Spanish, with device speech fallback. Swahili output still requires a compatible device voice. Shared free AI quota and owner guard remain. No full-duplex speech or automatic interruption. No schema changes.
+
+## Core 0.5.7
+Swahili speech uses the server-side ELEVENLABS_API_KEY secret and eleven_v3, with the default George voice from the official API quickstart (optional ELEVENLABS_VOICE_ID override). The API receives only the text selected for playback, not microphone audio. No automatic ElevenLabs calls beyond requested playback or enabled voice mode. Keep the restricted key credit limit and free plan; generated audio is for personal/non-commercial use with ElevenLabs attribution. Existing Cloudflare English/Spanish speech and device fallback remain. Browser speech recognition still handles microphone input. Dot defaults to Swahili in call language selection. No schema changes. Live audio and account credits are not verified by code checks.
