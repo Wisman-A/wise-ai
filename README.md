@@ -42,3 +42,6 @@ More is a dedicated searchable card grid with existing tools and honest unavaila
 
 ## Core 0.5.5
 Context-sensitive conversational tone and emoji guidance for both Home and Dot, within the existing single inference request. No extra model calls or mood profiling/storage. Emotional cues are tentative; serious or professional discussions avoid decorative emoji. Explicit user preferences take precedence. Dot instructions are merged into a single system message for model compatibility. No database or UI changes.
+
+## Core 0.5.6
+Hands-free sequential voice call UI, automatic listening after playback, language selection, pause/end, 20-turn/10-minute per-call caps, stops on hidden tab. Browser speech recognition (permission required) and Cloudflare Aura-2 cloud speech for English/Spanish, with device speech fallback. Swahili output still requires a compatible device voice. Shared free AI quota and owner guard remain. No full-duplex speech or automatic interruption. No schema changes.
