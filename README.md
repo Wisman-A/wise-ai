@@ -48,3 +48,6 @@ Hands-free sequential voice call UI, automatic listening after playback, languag
 
 ## Core 0.5.7
 Swahili speech uses the server-side ELEVENLABS_API_KEY secret and eleven_v3, with the default George voice from the official API quickstart (optional ELEVENLABS_VOICE_ID override). The API receives only the text selected for playback, not microphone audio. No automatic ElevenLabs calls beyond requested playback or enabled voice mode. Keep the restricted key credit limit and free plan; generated audio is for personal/non-commercial use with ElevenLabs attribution. Existing Cloudflare English/Spanish speech and device fallback remain. Browser speech recognition still handles microphone input. Dot defaults to Swahili in call language selection. No schema changes. Live audio and account credits are not verified by code checks.
+
+## Core 0.5.8
+True-black OLED dark palette across Home, sidebar, Dot, More, composer and voice call. Light-mode palette, layouts, authentication, database and AI integrations unchanged. Browser/PWA theme color updated.
