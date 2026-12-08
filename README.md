@@ -90,3 +90,6 @@ Home retains the header W only. Cloud-backed pinned/archived chat and project fi
 
 ## Core 0.7.1
 Mobile glass sidebar: full-screen 30px backdrop blur, transparent sidebar with gradual edge tint, no edge shadow, border or footer divider. Controls remain sharp and tap-outside strip remains accessible. Both themes supported. No database, model, menu or authentication changes.
+
+## Core 0.7.2
+Reduced sidebar WISE AI wordmark width from 112px to 78px. Original W mark, glass fade, login and all other layouts unchanged.
