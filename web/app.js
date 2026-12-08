@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.18';
+const APP_VERSION='0.8.19';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false;
@@ -172,7 +172,7 @@ async function enterWorkspace(g){
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(busy||restoring)return;busy=true;const g=generation;$('loginButton').disabled=true;$('loginError').textContent='Signing in…';try{const data=await withSessionLock(()=>sessionAPI('login',{email:$('loginEmail').value.trim(),password:$('loginPassword').value}));$('loginPassword').value='';if(g!==generation)return;acceptSession(data);try{await enterWorkspace(g)}catch(e){if(g!==generation)return;if(authEnded(e))clearSession('Session ended. Sign in again.');else{bootMode=true;$('ownerGate').hidden=true;$('wiseSplash').hidden=false;$('wiseSplash').classList.add('boot-static');introReady=Promise.resolve();bootStatus('Connection interrupted. Reconnecting…',true);bootRetryTimer=setTimeout(()=>restoreSession(),8000)}}}catch(e){clearSession(e.message||'Connection failed.')}finally{busy=false;$('loginButton').disabled=false}};
 $('logout').onclick=async()=>{if(restoring)return;const token=session?.access_token;clearSession('Signing out…');$('loginButton').disabled=true;try{await withSessionLock(()=>sessionAPI('logout',{},token));$('loginError').textContent='Signed out.';try{sessionStorage.removeItem('wise-view')}catch{}}catch{$('loginError').textContent='Sign-out could not be confirmed. Reconnect and try again.'}finally{$('loginButton').disabled=false}};
 async function restoreSession(){if(restoring||!bootMode)return;restoring=true;clearTimeout(bootRetryTimer);const g=generation;$('ownerGate').hidden=true;$('loginButton').disabled=true;bootStatus('');try{await renewSession(!session);if(g!==generation)return;await enterWorkspace(g);await introReady;if(g===generation)finishBoot()}catch(e){if(g===generation){await introReady;if(g!==generation)return;if(authEnded(e)){clearSession('');}else{bootStatus('Connection interrupted. Reconnecting…',true);bootRetryTimer=setTimeout(()=>restoreSession(),8000)}}}finally{restoring=false;$('loginButton').disabled=false}}
-$('compose').onsubmit=e=>{e.preventDefault();closeAttachmentMenu();if(!session||busy)return;if(pendingEdit?.result&&pendingEdit.saveFailed){status('Retry save or dismiss the previous image preview first.');return}if(pendingMedia?.loading){status('Reading image · try Send once image is ready.');return}pendingEdit=null;stopDictation();let text=$('prompt').value.trim();if(pendingMedia&&pendingMedia.kind==='image'&&(editIntent(text)||followImageEdit(text)||(imageNext&&text))){if(text.length>2048){status('Edit request too long');return}const selected=pendingMedia;if(!selected.src){status('Image data unavailable. Attach the photo again.');return}submitImageEdit(selected.src,text,selected.name);return}if(pendingMedia){if(text.length>4000){status('Attachment question exceeds 4,000 characters.');return}submitMedia(text||'Chambua file hii kulingana na kilichomo.');return}if(!text)return;const latest=messages.at(-1),explicit=explicitImageEdit(text),lastImage=isImageMessage(latest)?latest:explicit?[...messages].reverse().find(isImageMessage):null;if(lastImage&&(editIntent(text)||followImageEdit(text))&&!searchNext&&(!imageNext||explicit)&&(!/^\//.test(text)||/^\/edit\s/i.test(text))&&(!imageCreationIntent(text)||explicit)){const g=generation,chat=active;readChatImage(imageStorageKey(lastImage.id)).then(b=>{if(g!==generation||chat!==active||busy)return;if(!b){status('Original image unavailable on this device');return}submitImageEdit(imageSrc(b),text)}).catch(()=>status('Original image unavailable on this device'));return}if(/^\/edit\b/i.test(text)){status('Attach a photo or open an earlier image to edit.');return}const openrouterManual=/^\/openrouter(?:\s|$)/i.test(text);if(openrouterManual){if(!text.replace(/^\/openrouter\b/i,'').trim()){status('Enter a question after /openrouter.');return}if(!routerAllowed()&&!routerOnce){openRouterDialog(true);return;}setSearchNext(false)}const imagePrompt=!openrouterManual&&!/^\/search\b/i.test(text)?(imageNext?text.replace(/^\/image\s+/i,''):imageCreationIntent(text)):null;if(imagePrompt){if(imagePrompt.length>2048){status('Image description exceeds 2048 characters.');return}text='/image '+imagePrompt;setSearchNext(false);setImageNext(false)}const autoSearch=!imagePrompt&&!openrouterManual&&webIntent(text);if(!imagePrompt&&!openrouterManual&&(searchNext||autoSearch)){if(!searchEnabled){status('Web search is not ready. Check the connection or Tavily settings.');return}const query=contextualWebQuery(text,messages);if(!query){status('Taja jina la eneo au kitu unachotaka picha yake. / Specify the subject of the image.');return}if(query.length>400){status('Web search: enter a short public query (max 400 characters).');return}if(!webConsentOnce&&(!webAllowed()||webSensitive(query))){openWebConsent(query);return;}text='/search '+query;}run(async g=>{let id=active;const uid=userId();if(!id){const result=await table('wise_chats','',{method:'POST',prefer:'return=representation',body:{user_id:uid,project_id:document.body.dataset.page==='dot'?null:project,title:document.body.dataset.page==='dot'?DOT_TITLE:text.slice(0,100)}});if(g!==generation)return;id=result[0].id;active=id;chats.unshift(result[0]);}
+$('compose').onsubmit=e=>{e.preventDefault();closeAttachmentMenu();if(!session||busy)return;if(pendingEdit?.result&&pendingEdit.saveFailed){status('Retry save or dismiss the previous image preview first.');return}if(pendingMedia?.loading){status('Reading image · try Send once image is ready.');return}pendingEdit=null;stopDictation();let text=$('prompt').value.trim();if(pendingMedia&&pendingMedia.kind==='image'&&(editIntent(text)||followImageEdit(text)||photoAdjustmentIntent(text)||(imageNext&&text))){if(text.length>2048){status('Edit request too long');return}const selected=pendingMedia;if(!selected.src){status('Image data unavailable. Attach the photo again.');return}submitImageEdit(selected.src,text,selected.name);return}if(pendingMedia){if(text.length>4000){status('Attachment question exceeds 4,000 characters.');return}submitMedia(text||'Chambua file hii kulingana na kilichomo.');return}if(!text)return;const latest=messages.at(-1),explicit=explicitImageEdit(text),lastImage=isImageMessage(latest)?latest:explicit?[...messages].reverse().find(isImageMessage):null;if(lastImage&&(editIntent(text)||followImageEdit(text)||photoAdjustmentIntent(text))&&!searchNext&&(!imageNext||explicit)&&(!/^\//.test(text)||/^\/edit\s/i.test(text))&&(!imageCreationIntent(text)||explicit)){const g=generation,chat=active;readChatImage(imageStorageKey(lastImage.id)).then(b=>{if(g!==generation||chat!==active||busy)return;if(!b){status('Original image unavailable on this device');return}submitImageEdit(imageSrc(b),text)}).catch(()=>status('Original image unavailable on this device'));return}if(/^\/edit\b/i.test(text)){status('Attach a photo or open an earlier image to edit.');return}const openrouterManual=/^\/openrouter(?:\s|$)/i.test(text);if(openrouterManual){if(!text.replace(/^\/openrouter\b/i,'').trim()){status('Enter a question after /openrouter.');return}if(!routerAllowed()&&!routerOnce){openRouterDialog(true);return;}setSearchNext(false)}const imagePrompt=!openrouterManual&&!/^\/search\b/i.test(text)?(imageNext?text.replace(/^\/image\s+/i,''):imageCreationIntent(text)):null;if(imagePrompt){if(imagePrompt.length>2048){status('Image description exceeds 2048 characters.');return}text='/image '+imagePrompt;setSearchNext(false);setImageNext(false)}const autoSearch=!imagePrompt&&!openrouterManual&&webIntent(text);if(!imagePrompt&&!openrouterManual&&(searchNext||autoSearch)){if(!searchEnabled){status('Web search is not ready. Check the connection or Tavily settings.');return}const query=contextualWebQuery(text,messages);if(!query){status('Taja jina la eneo au kitu unachotaka picha yake. / Specify the subject of the image.');return}if(query.length>400){status('Web search: enter a short public query (max 400 characters).');return}if(!webConsentOnce&&(!webAllowed()||webSensitive(query))){openWebConsent(query);return;}text='/search '+query;}run(async g=>{let id=active;const uid=userId();if(!id){const result=await table('wise_chats','',{method:'POST',prefer:'return=representation',body:{user_id:uid,project_id:document.body.dataset.page==='dot'?null:project,title:document.body.dataset.page==='dot'?DOT_TITLE:text.slice(0,100)}});if(g!==generation)return;id=result[0].id;active=id;chats.unshift(result[0]);}
  const result=await table('wise_messages','',{method:'POST',prefer:'return=representation',body:{user_id:uid,chat_id:id,role:'user',content:text}});if(g!==generation)return;messages.push(result[0]);setSearchNext(false);$('prompt').value='';resizeComposer();render();status('Saved to cloud');const updatedAt=new Date().toISOString();const entry=chats.find(c=>c.id===id);if(entry)entry.updated_at=updatedAt;await Promise.all([table('wise_chats','id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{updated_at:updatedAt}}).catch(()=>{}),generateReply(g,id)]);if(g===generation)renderOrganization()})};
 $('newChat').onclick=$('topNew').onclick=newChat;$('menu').onclick=()=>sidebar(true);$('close').onclick=$('shade').onclick=()=>sidebar(false);$('sidebar').addEventListener('click',e=>{if(mobile.matches&&document.body.classList.contains('open')&&!e.target.closest('button,input,label,a,textarea,select,[role=button]')&&(e.target.closest('.side-scroll')||e.target===$('sidebar')))sidebar(false)});$('theme').onclick=()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;setThemeIcon(next);try{localStorage.setItem('wise-ui-theme',next)}catch{}};$('search').oninput=render;
 $('newProject').onclick=async()=>{const name=(await wisePrompt('Project name'))?.trim();if(!name)return;run(async g=>{const p=await table('wise_projects','',{method:'POST',prefer:'return=representation',body:{user_id:userId(),name:name.slice(0,150)}});if(g!==generation)return;project=p[0].id;active=null;messages=[];homeView=null;setPage('home');lastChatPage='home';await refreshLists(g);sidebar(false)})};
@@ -403,7 +403,7 @@ function isImageMessage(m){return ['FLUX.1 schnell · Image','FLUX.2 Klein · Im
 function imageEngineInfo(m){
  if(m.model==='WISE Original')return 'Original uploaded image';
  if(m.model==='WISE Region · Image')return 'Selected area edited · Outside area preserved · '+(String(m.content||'').match(/model (FLUX\.2 Klein(?: 9B| 4B)? · Image)/)?.[1]||'Local composite')+' · Final composite not visually verified';
- if(m.model==='WISE Canvas · Image')return 'Edited on device · Text overlay';
+ if(m.model==='WISE Canvas · Image')return String(m.content||'').startsWith('Photo adjusted locally')?'Edited on device · '+(String(m.content).split(' · ')[1]||'Photo adjustment'):'Edited on device · Text overlay';
  const model=m.model.startsWith('FLUX.2 Klein')?'Edited by '+m.model.replace(' · Image',''):'Created by FLUX.1 schnell';
  const content=String(m.content||'');
  const review=content.match(/(?:kupitiwa na|reviewed by)\s+(Gemini 3\.1 Flash-Lite|Gemma 4|Qwen 3\.8)(?:[.·]|$)/i);
@@ -480,6 +480,45 @@ function makeTextOverlay(img,words){
  if(!image||image.length>12000000)throw Error('Edited image exceeds local storage limit; use a smaller source image.');
  return {image,model:'WISE Canvas · Image',verification:'local'};
 }
+function photoAdjustmentIntent(question){
+ const q=question.trim().toLowerCase().replace(/^\/edit\s+/,'').replace(/[.!?]+$/,'').trim();
+ // Only complete, explicit requests for a photographic adjustment. Never discard additional edits.
+ const t=q.replace(/^(?:(?:naomba|tafadhali|please|nataka)\s+)*/,'').replace(/^(?:edit|hariri|boresha|badili|badilisha|fanya|ifanye|make|adjust)\s+/,'').replace(/^(?:(?:picha\s+(?:hii|hiyo)|this (?:photo|image)|picha|the (?:photo|image)|it)\s+)?(?:iwe\s+|kuwa\s+|to be\s+|look\s+)?/,'').trim();
+ if(/^(?:cinematic|cinematic look|cinematic style|cinematic lighting|cinematic color grading|cinematic colour grading|na iwe cinematic|rangi za cinematic|mwanga wa cinematic)(?:\s+pekee)?$/.test(t))return 'Cinematic';
+ if(/^(?:black and white|black & white|grayscale|greyscale|nyeusi na nyeupe|rangi nyeusi na nyeupe)(?:\s+pekee)?$/.test(t))return 'Black & white';
+ if(/^(?:brighten|brighter|ongeza mwanga|mwanga zaidi|lighten)$/.test(t)||/^(?:ongeza|ongeza kiasi cha)\s+mwanga(?:\s+(?:kwenye picha|kidogo|pekee))?$/.test(q))return 'Brightness';
+ if(/^(?:darken|darker|punguza mwanga)$/.test(t))return 'Reduce brightness';
+ if(/^(?:ongeza contrast|increase contrast|contrast zaidi)$/.test(t))return 'Contrast';
+ return null;
+}
+function adjustPhotoPixels(pixels,style){
+ const clamp=n=>Math.max(0,Math.min(255,n));
+ for(let i=0;i<pixels.length;i+=4){
+  if(!pixels[i+3])continue;
+  let r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+  const lum=.2126*r+.7152*g+.0722*b;
+  if(style==='Cinematic'){
+   // Gentle tonal curve and restrained saturation; no geometry, face or object synthesis.
+   const t=lum/255,curve=255*(t+.10*(t-.5)*4*t*(1-t)),delta=curve-lum;
+   r=lum+(r-lum)*.94+delta;g=lum+(g-lum)*.94+delta;b=lum+(b-lum)*.94+delta;
+  }else if(style==='Black & white'){r=g=b=lum}
+  else if(style==='Brightness'){r*=1.10;g*=1.10;b*=1.10}
+  else if(style==='Reduce brightness'){r*=.90;g*=.90;b*=.90}
+  else if(style==='Contrast'){r=(r-128)*1.10+128;g=(g-128)*1.10+128;b=(b-128)*1.10+128}
+  else throw Error('Unsupported photo adjustment');
+  pixels[i]=clamp(r);pixels[i+1]=clamp(g);pixels[i+2]=clamp(b);
+ }
+ return pixels;
+}
+function makePhotoAdjustment(img,style,region=null){
+ const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w*h>30000000)throw Error('Invalid image dimensions');
+ const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Photo adjustment unavailable');ctx.drawImage(img,0,0,w,h);
+ const x=region?Math.max(0,Math.floor(region.x*w)):0,y=region?Math.max(0,Math.floor(region.y*h)):0,right=region?Math.min(w,Math.ceil((region.x+region.w)*w)):w,bottom=region?Math.min(h,Math.ceil((region.y+region.h)*h)):h;
+ if(right<=x||bottom<=y)throw Error('Invalid selected area');
+ const frame=ctx.getImageData(x,y,right-x,bottom-y);adjustPhotoPixels(frame.data,style);ctx.putImageData(frame,x,y);
+ const image=c.toDataURL('image/png').split(',')[1];if(!image||image.length>12000000)throw Error('Adjusted image is too large to save locally. Original preserved; use a smaller photo.');
+ return {image,model:'WISE Canvas · Image',verification:'local-adjustment',style};
+}
 function renderPendingEdit(){
  const p=pendingEdit;if(!p||p.g!==generation||p.chat!==active)return;
  $('intro').hidden=true;$('dotPage').hidden=true;
@@ -494,7 +533,7 @@ function renderPendingEdit(){
  $('messages').append(reply);
 }
 function editSaveRows(p,uid,id){
- const data=p.result,content=data.verification==='region'?'Selected area composited locally; model '+data.sourceModel+'; final composite not visually verified.':data.verification==='local'?'Text added locally; original not regenerated.':(data.verification==='reviewed'?'Image edited · Reviewed by '+(data.reviewer||'AI'):'Image edited · Visual review incomplete')+(data.promptManager?' · Prompt: '+data.promptManager:'');
+ const data=p.result,content=data.verification==='region'?'Selected area composited locally; model '+data.sourceModel+'; final composite not visually verified.':data.verification==='local-adjustment'?'Photo adjusted locally · '+data.style+' · Original not regenerated.':data.verification==='local'?'Text added locally; original not regenerated.':(data.verification==='reviewed'?'Image edited · Reviewed by '+(data.reviewer||'AI'):'Image edited · Visual review incomplete')+(data.promptManager?' · Prompt: '+data.promptManager:'');
  if(!p.rows){const now=Date.now();p.rows=[{id:crypto.randomUUID(),user_id:uid,chat_id:id,role:'user',content:p.question+'\n[Image edit: '+p.fileName.slice(0,120)+']',model:null,created_at:new Date(now).toISOString()},{id:crypto.randomUUID(),user_id:uid,chat_id:id,role:'assistant',content,model:data.model,created_at:new Date(now+1).toISOString()}]}
  return p.rows;
 }
@@ -548,16 +587,17 @@ async function submitImageEdit(src,question,fileName='Selected image',region=nul
  const img=new Image();await waitMedia(img,'load',()=>{img.src=src});if(g!==generation)return;
  const iw=img.naturalWidth,ih=img.naturalHeight;if(!iw||!ih||iw*ih>30000000)throw Error('Invalid image dimensions');
  const scale=Math.min(1,1280/Math.max(iw,ih));const width=Math.max(256,Math.round(iw*scale/16)*16),height=Math.max(256,Math.round(ih*scale/16)*16);const refScale=Math.min(1,500/Math.max(iw,ih));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(iw*refScale));canvas.height=Math.max(1,Math.round(ih*refScale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const base64=canvas.toDataURL('image/png').split(',')[1];
- const words=region?null:textOverlayRequest(question);let data;
- if(words){update('Adding text on your device…');data=makeTextOverlay(img,words)}
+ const words=region?null:textOverlayRequest(question),adjustment=photoAdjustmentIntent(question);let data;
+ if(adjustment){update('Applying '+adjustment+' on your device…');data=makePhotoAdjustment(img,adjustment,region)}
+ else if(words){update('Adding text on your device…');data=makeTextOverlay(img,words)}
  else{update('Editing image with FLUX.2 Klein 9B…');try{data=await aiAPI('image-edit',{image:base64,prompt:region?question+'\nEdit only the selected rectangle (relative image coordinates from top-left): '+JSON.stringify(region)+'. Keep original framing and alignment.':question,width,height},115000)}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('Image edit timed out. Original preserved. Try again.');throw e}}
  if(g!==generation)return;
  if(typeof data.image!=='string'||data.image.length>12000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.image)||!['FLUX.2 Klein · Image','FLUX.2 Klein 9B · Image','FLUX.2 Klein 4B · Image','WISE Canvas · Image','WISE Region · Image'].includes(data.model))throw Error('Image edit unavailable');
- if(region){update('Protecting original image outside selection…');data=await compositeEditRegion(img,data,region);if(g!==generation)return}
+ if(region&&data.verification!=='local-adjustment'){update('Protecting original image outside selection…');data=await compositeEditRegion(img,data,region);if(g!==generation)return}
  p.result=data;update('Image ready · saving chat…');
  const originalBytes=src.startsWith('data:image/')?src.split(',')[1]:null;p.base64=originalBytes&&originalBytes.length<=12000000&&cachedImageMime(originalBytes)?originalBytes:base64;p.fileName=fileName;p.selected=selected;
  await savePendingEdit(p,g);
- }catch(e){if(g!==generation)return;if(p.result){markEditSaveFailure(p,e)}else{p.failed=true;p.region=region;p.fileName=fileName;p.stage=e.message||'Image edit failed. Original preserved.';if(pendingMedia===selected&&selected)$('mediaChip').hidden=false;if(!$('prompt').value)$('prompt').value=draft||question;resizeComposer();render();status(p.stage)}}
+ }catch(e){if(g!==generation)return;if(p.result){markEditSaveFailure(p,e)}else{p.failed=true;p.region=region;p.fileName=fileName;p.stage=/AI quota reached/i.test(String(e.message||''))?'Cloud AI quota reached. Cinematic, brightness and black & white edits still work on-device. Other AI edits require available quota.':e.message||'Image edit failed. Original preserved.';if(pendingMedia===selected&&selected)$('mediaChip').hidden=false;if(!$('prompt').value)$('prompt').value=draft||question;resizeComposer();render();status(p.stage)}}
  });
 }
 $('viewerClose').onclick=closeImageViewer;$('chatImageViewer').addEventListener('cancel',e=>{e.preventDefault();closeImageViewer()});
