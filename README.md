@@ -96,3 +96,6 @@ Reduced sidebar WISE AI wordmark width from 112px to 78px. Original W mark, glas
 
 ## Core 0.7.3
 Simplified voice screen: compact expandable privacy disclosure, short provider attribution and explicit microphone confirmation, retained language selector and original mascot. Shortened nonessential chat, memory, Dot and image-screen copy without hiding capability limits. No engine or data changes.
+
+## Core 0.7.4
+Neutral Swahili and English exact-match greetings are served directly by WISE Tools, without model inference. Shared model instructions prohibit unsolicited nicknames, late-night teasing and assumptions about personal routines. Longer messages still use normal context-aware routing. UI unchanged.
