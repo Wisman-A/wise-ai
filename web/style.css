@@ -116,3 +116,5 @@ html:not([data-theme=light]) .side-bottom,html[data-theme=light] .side-bottom{ba
 #webConsentDialog p{line-height:1.5;overflow-wrap:anywhere}#webConsentDialog #webConsentSave,#webConsentDialog #webConsentOnce{display:block;width:100%;padding:12px;margin-top:8px;border:1px solid var(--line);border-radius:12px}#webConsentDialog button[hidden]{display:none}
 
 #wiseActionMessage{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#wiseActionInput{width:100%;padding:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-sizing:border-box}#wiseActionAccept{display:block;width:100%;padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:12px}.image-quota-note{display:block;text-align:center;opacity:.65;font-size:11px;margin-top:6px}
+
+.chat-generated-image{display:flex;flex-direction:column;gap:8px;margin:12px 0;max-width:560px}.chat-generated-image img{width:100%;height:auto;border-radius:14px;display:block}.chat-generated-image a{color:inherit;text-decoration:underline;align-self:flex-start}.chat-generated-image small{opacity:.65;font-size:11px}
