@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.12';
+const APP_VERSION='0.8.13';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false;
@@ -279,10 +279,10 @@ async function readChatImage(key){
  if(chatImageCache.has(key))return chatImageCache.get(key);
  const db=await imageDB();try{return await new Promise((resolve,reject)=>{const req=db.transaction('images','readonly').objectStore('images').get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}finally{db.close()}
 }
-function isImageMessage(m){return ['FLUX.1 schnell · Image','FLUX.2 Klein · Image','WISE Canvas · Image'].includes(m?.model)}
+function isImageMessage(m){return ['FLUX.1 schnell · Image','FLUX.2 Klein · Image','FLUX.2 Klein 9B · Image','FLUX.2 Klein 4B · Image','WISE Canvas · Image'].includes(m?.model)}
 function imageEngineInfo(m){
  if(m.model==='WISE Canvas · Image')return 'Edited on device · Text overlay';
- const model=m.model==='FLUX.2 Klein · Image'?'Edited by FLUX.2 Klein':'Created by FLUX.1 schnell';
+ const model=m.model.startsWith('FLUX.2 Klein')?'Edited by '+m.model.replace(' · Image',''):'Created by FLUX.1 schnell';
  const content=String(m.content||'');
  const review=content.match(/(?:kupitiwa na|reviewed by)\s+(Gemini 3\.1 Flash-Lite|Gemma 4|Qwen 3\.8)(?:[.·]|$)/i);
  const manager=content.match(/Prompt:\s*(GPT-OSS 120B|Gemma 4|Qwen 3\.8)(?:[.·]|$)/i);
@@ -293,7 +293,7 @@ function imageSrc(b){const mime=b.startsWith('iVBORw0KGgo')?'png':b.startsWith('
 function imageExtension(src){return src.startsWith('data:image/png')?'png':src.startsWith('data:image/webp')?'webp':'jpg'}
 let viewer=null,viewerEpoch=0;
 function closeImageViewer(){viewerEpoch++;viewer=null;$('viewerBefore').hidden=true;$('viewerBefore').removeAttribute('src');$('viewerCompare').hidden=true;$('viewerEngine').textContent='';const d=$('chatImageViewer');if(d.open)d.close();$('viewerImage').removeAttribute('src');$('viewerEditText').value='';$('viewerNote').textContent='';$('viewerControls').hidden=false}
-function showImageViewer(src,m){if(!session)return;viewer={src,original:src,m,chat:active,g:generation};const current=viewer;viewerEpoch++;$('viewerEngine').textContent=imageEngineInfo(m);$('viewerBefore').hidden=true;$('viewerBefore').removeAttribute('src');$('viewerCompare').hidden=true;$('viewerCompare').textContent='Show before';if(['FLUX.2 Klein · Image','WISE Canvas · Image'].includes(m.model)&&m.id)readChatImage(imageStorageKey(m.id+':source')).then(b=>{if(viewer!==current||!b)return;current.before=imageSrc(b);$('viewerCompare').hidden=false}).catch(()=>{});$('viewerImage').src=src;$('viewerRatio').value='original';$('viewerEditText').value='';$('viewerEditPanel').hidden=true;$('viewerNote').textContent='';$('viewerControls').hidden=false;$('chatImageViewer').showModal()}
+function showImageViewer(src,m){if(!session)return;viewer={src,original:src,m,chat:active,g:generation};const current=viewer;viewerEpoch++;$('viewerEngine').textContent=imageEngineInfo(m);$('viewerBefore').hidden=true;$('viewerBefore').removeAttribute('src');$('viewerCompare').hidden=true;$('viewerCompare').textContent='Show before';if(['FLUX.2 Klein · Image','FLUX.2 Klein 9B · Image','FLUX.2 Klein 4B · Image','WISE Canvas · Image'].includes(m.model)&&m.id)readChatImage(imageStorageKey(m.id+':source')).then(b=>{if(viewer!==current||!b)return;current.before=imageSrc(b);$('viewerCompare').hidden=false}).catch(()=>{});$('viewerImage').src=src;$('viewerRatio').value='original';$('viewerEditText').value='';$('viewerEditPanel').hidden=true;$('viewerNote').textContent='';$('viewerControls').hidden=false;$('chatImageViewer').showModal()}
 function downloadViewer(){if(!viewer)return;const link=document.createElement('a');link.href=viewer.src;link.download='wise-image.'+imageExtension(viewer.src);link.click()}
 function imagePromptFor(m){const index=messages.indexOf(m);return messages.slice(0,index).reverse().find(x=>x.role==='user')?.content.replace(/^\/image\s+/i,'').split('\n[Image edit:')[0]||''}
 function resizeCanvas(img,ratio){const iw=img.naturalWidth,ih=img.naturalHeight;if(!iw||!ih)throw Error('Image not ready');const [rw,rh]=ratio.split(':').map(Number);if(!rw||!rh)throw Error('Invalid ratio');const r=rw/rh;let cw=iw,ch=ih;if(iw/ih>r)ch=Math.round(iw/r);else cw=Math.round(ih*r);const scale=Math.min(1,2048/Math.max(cw,ch));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(cw*scale));canvas.height=Math.max(1,Math.round(ch*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);const dw=iw*scale,dh=ih*scale;ctx.drawImage(img,(canvas.width-dw)/2,(canvas.height-dh)/2,dw,dh);return canvas.toDataURL('image/png')}
@@ -347,9 +347,9 @@ async function submitImageEdit(src,question,fileName='Selected image'){
  const scale=Math.min(1,1280/Math.max(iw,ih));const width=Math.max(256,Math.round(iw*scale/16)*16),height=Math.max(256,Math.round(ih*scale/16)*16);const refScale=Math.min(1,500/Math.max(iw,ih));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(iw*refScale));canvas.height=Math.max(1,Math.round(ih*refScale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const base64=canvas.toDataURL('image/png').split(',')[1];
  const words=textOverlayRequest(question);let data;
  if(words){update('Adding text on your device…');data=makeTextOverlay(img,words)}
- else{update('Editing image with FLUX.2…');try{data=await aiAPI('image-edit',{image:base64,prompt:question,width,height},90000)}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('Image edit timed out. Original preserved. Try again.');throw e}}
+ else{update('Editing image with FLUX.2 Klein 9B…');try{data=await aiAPI('image-edit',{image:base64,prompt:question,width,height},115000)}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('Image edit timed out. Original preserved. Try again.');throw e}}
  if(g!==generation)return;
- if(typeof data.image!=='string'||data.image.length>12000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.image)||!['FLUX.2 Klein · Image','WISE Canvas · Image'].includes(data.model))throw Error('Image edit unavailable');
+ if(typeof data.image!=='string'||data.image.length>12000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.image)||!['FLUX.2 Klein · Image','FLUX.2 Klein 9B · Image','FLUX.2 Klein 4B · Image','WISE Canvas · Image'].includes(data.model))throw Error('Image edit unavailable');
  p.result=data;update('Image ready · saving chat…');
  let id=active,uid=userId();if(!id){const rows=await table('wise_chats','',{method:'POST',prefer:'return=representation',body:{user_id:uid,project_id:document.body.dataset.page==='dot'?null:project,title:document.body.dataset.page==='dot'?DOT_TITLE:question.slice(0,100)}});if(g!==generation)return;id=rows[0].id;active=id;p.chat=id;chats.unshift(rows[0])}
  const content=data.verification==='local'?'Text added locally; original not regenerated.':(data.verification==='reviewed'?'Image edited · Reviewed by '+(data.reviewer||'AI'):'Image edited · Visual review incomplete')+(data.promptManager?' · Prompt: '+data.promptManager:'');
