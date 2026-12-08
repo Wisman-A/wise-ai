@@ -87,3 +87,6 @@ Read-only owner blueprint viewer in Settings. Content is fetched on demand from 
 
 ## Core 0.7.0
 Home retains the header W only. Cloud-backed pinned/archived chat and project fields, action dialog and long press, rename, move, export, duplicate chat, confirmed delete. Project delete preserves its chats via existing foreign key ON DELETE SET NULL; chat delete cascades its messages. Archive is organization, not encryption or locking. Model attribution persisted; existing Gemma/Qwen/GPT-OSS router tuned for short greetings vs complex work, routine greeting memory fetch skipped, reply generation starts concurrently with timestamp update, full list refresh removed from the send path. Generic 'picha ya mtu nataka' opens existing image studio rather than spending Tavily credits; studio supports another generation and download. No new provider keys or paid plan; no streaming, actual photo editing, secure chat lock or background tasks in this release. Production device test required.
+
+## Core 0.7.1
+Mobile glass sidebar: full-screen 30px backdrop blur, transparent sidebar with gradual edge tint, no edge shadow, border or footer divider. Controls remain sharp and tap-outside strip remains accessible. Both themes supported. No database, model, menu or authentication changes.
