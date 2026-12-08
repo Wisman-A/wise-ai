@@ -8,8 +8,8 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.9';
-let pendingMedia=null,mediaEpoch=0;
+const APP_VERSION='0.8.10';
+let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false;
 let openrouterEnabled=false,routerOnce=false;
@@ -192,7 +192,8 @@ $('memoryClose').onclick=()=>$('memoryDialog').close();
 $('memory').onclick=()=>{if(!session||busy)return;sidebar(false);$('memoryDialog').showModal();memoryTask(async()=>{})};
 $('export').onclick=()=>run(async g=>{const result={version:1,exported_at:new Date().toISOString()};for(const name of ['wise_projects','wise_chats','wise_messages','wise_memory','wise_preferences']){result[name]=[];for(let offset=0;;offset+=500){const page=await table(name,'select=*&order='+ (name==='wise_preferences'?'user_id':'id') +'&limit=500&offset='+offset);if(g!==generation)return;result[name].push(...page);if(page.length<500)break;}}if(g!==generation)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='wise-cloud-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Backup exported · Keep the plaintext file private')});
 
-function clearMedia(){mediaEpoch++;pendingMedia=null;$('mediaChip').hidden=true;$('mediaName').textContent='';$('attachment').value=''}
+function clearMedia(){mediaEpoch++;pendingMedia=null;const preview=$('mediaPreview');preview.hidden=true;preview.removeAttribute('src');if(mediaPreviewURL){URL.revokeObjectURL(mediaPreviewURL);mediaPreviewURL=null}$('mediaChip').hidden=true;$('mediaName').textContent='';$('mediaHint').textContent='Ready to attach';$('attachment').value=''}
+$('mediaPreview').addEventListener('error',()=>{$('mediaPreview').hidden=true});
 function mediaType(file){const ext=file.name.split('.').pop().toLowerCase();if(/^(jpg|jpeg|png|webp|bmp)$/.test(ext))return 'image';if(/^(mp4|webm|mov)$/.test(ext))return 'video';if(/^(pdf|docx|xlsx|odt|ods)$/.test(ext))return 'document';if(/^(txt|csv|js|ts|py|md|json|sql|html|css)$/.test(ext))return 'text';return null}
 function waitMedia(el,event,action){return new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);el.removeEventListener(event,ok);el.removeEventListener('error',bad)};const ok=()=>{clean();resolve()};const bad=()=>{clean();reject(Error('File cannot be decoded'))};el.addEventListener(event,ok,{once:true});el.addEventListener('error',bad,{once:true});timer=setTimeout(bad,12000);try{action()}catch{bad()}})}
 function jpegFrame(el,w,h,max){if(!w||!h)throw Error('Invalid image size');const scale=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d');if(!ctx)throw Error('Image conversion unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(el,0,0,c.width,c.height);let data=c.toDataURL('image/jpeg',.85);if(data.length>900000)data=c.toDataURL('image/jpeg',.55);if(data.length>900000)throw Error('Image frame too large');return data}
@@ -210,7 +211,7 @@ async function prepareMedia(file,kind){
 }
 $('attach').onclick=()=>{if(!busy)$('attachment').click()};
 $('removeMedia').onclick=clearMedia;
-$('attachment').onchange=e=>{const file=e.target.files?.[0];if(!file||!session||busy)return;const kind=mediaType(file);if(!kind){status('Unsupported file. Export design as PNG, JPG or PDF.');e.target.value='';return}const limit=kind==='video'?40000000:kind==='image'?12000000:kind==='document'?2000000:100000;if(file.size>limit){status('File exceeds '+Math.round(limit/1000000*100)/100+' MB.');e.target.value='';return}clearMedia();pendingMedia={file,kind};$('mediaName').textContent=file.name;$('mediaChip').hidden=false;setSearchNext(false);$('prompt').focus()};
+$('attachment').onchange=e=>{const file=e.target.files?.[0];if(!file||!session||busy)return;const kind=mediaType(file);if(!kind){status('Unsupported file. Export design as PNG, JPG or PDF.');e.target.value='';return}const limit=kind==='video'?40000000:kind==='image'?12000000:kind==='document'?2000000:100000;if(file.size>limit){status('File exceeds '+Math.round(limit/1000000*100)/100+' MB.');e.target.value='';return}clearMedia();pendingMedia={file,kind};$('mediaName').textContent=file.name;$('mediaName').title=file.name;$('mediaHint').textContent=kind==='image'?'Image ready · describe what to change':'File ready · ask a question';if(kind==='image'){mediaPreviewURL=URL.createObjectURL(file);$('mediaPreview').src=mediaPreviewURL;$('mediaPreview').hidden=false}$('mediaChip').hidden=false;setSearchNext(false);$('prompt').focus()};
 async function submitMedia(question){
  if(!session||busy||!pendingMedia)return;const selected=pendingMedia,g0=generation,epoch=mediaEpoch;
  if(!await wiseConfirm('Analyze this file with WISE AI? Selected images, video frames or document text will be processed by Cloudflare. Original files are not saved in chat.'))return;
