@@ -119,12 +119,18 @@ async function createWiseImage(ai,prompt){
 
 function imageCreationIntent(text){
  const q=String(text).trim();
- if(!q||q.length>2048||/^\/search\b/i.test(q)||/\b(bila kutengeneza|usi(chore|tengeneze)|do not generate|don't generate)\b/i.test(q))return null;
- const m=q.match(/^(?:\/image\s+|(?:naomba\s+|tafadhali\s+|please\s+|can you\s+|could you\s+|unaweza\s+)?(?:nitengenezee|nitengenezea|tengeneza|kun(i)?tengenezea|nichoree|nichore|chora|buni|nibunie|generate|create|draw|design|make)\s+(?:(?:me|a|an|the)\s+)*(?:picha|image|photo|illustration|logo|poster|flyer|drawing|painting)\s+(?:(?:ya|za|wa|of|for|with)\s+)?)([\s\S]+)$/i);
- if(!m)return null;
- const subject=m[2]?.trim()||'';
- if(!subject||/^[?.!\s]+$/.test(subject)||/^(?:kwa jinsi gani|vipi|how|please|tafadhali)[?.!]*$/i.test(subject))return null;
- return q.replace(/^\/image\s+/i,'');
+ if(!q||q.length>2055)return null;
+ const forced=q.match(/^\/image\s+([\s\S]+)$/i);
+ if(forced)return forced[1].trim()||null;
+ if(/^\/(?:search|openrouter)\b/i.test(q)||/\b(bila kutengeneza|usi(chore|tengeneze)|do not generate|don't generate|jinsi ya kutengeneza|how to (?:create|generate|draw))\b/i.test(q))return null;
+ const visual=/\b(picha|image|images|photo|photos|illustration|logo|poster|flyer|drawing|painting|design)\b/i;
+ const creation=/\b(nitengeneze(?:e|a)?|tengeneze?(?:a|e)?|tengeneza|kutengeneza|nichoree?|chora|nibunie|buni|generate|create|draw|design|make|render)\b/i;
+ const retrieval=/\b(tafuta|nitafutie|search|find|look up|mtandaoni|internet|google|web|halisi kutoka|real photos? of)\b/i;
+ if(retrieval.test(q)&&!creation.test(q))return null;
+ if(/^(?:je[ ,]+)?(?:unajua|unaweza|una uwezo wa|can you|could you|do you)\s+(?:ku)?(?:tengeneza|chora|buni|generate|create|draw|make)\s+(?:(?:an?|the)\s+)?(?:picha|images?|photos?|logo)(?:\s+kwa\s+ai)?[?.!]*$/i.test(q))return null;
+ if(creation.test(q)&&visual.test(q)&&!/^(?:eleza|fafanua|explain|what|why|kwanini)\b/i.test(q))return q;
+ if(/^(?:(?:naomba|nataka|nahitaji|nipe|nionyeshe|show me|give me|i want)\s+)?(?:picha|image|photo|illustration)\s+(?:ya|za|wa|of)\s+(?:gari|magari|duka|maduka|studio|nyumba|jengo|ofisi|mtu|mwanamume|mwanaume|mwanamke|msichana|mvulana|simba|car|shop|store|house|building|office|person|man|woman|lion)\b/i.test(q)&&!retrieval.test(q))return q;
+ return null;
 }
 
 function imageCapabilityReply(text){
@@ -234,6 +240,7 @@ async function aiRoute(req,env,url){
  const rows=await r.json();if(!Array.isArray(rows)||!rows.length)return response({error:'Chat is empty'},409);let retry=null;if(retryId!==undefined){if(typeof retryId!=='string'||rows[0].id!==retryId||rows[0].role!=='assistant')return response({error:'Only the latest reply can be retried. Branch to retry an older reply.'},409);retry=rows.shift()}if(!rows.length||rows[0].role!=='user')return response({error:'No unanswered user message'},409);
  if(typeof rows[0].content!=='string'||rows[0].content.length>12000)return response({error:'Message exceeds 12,000 characters for AI.'},400);
 
+ if(/^\/image\b/i.test(rows[0].content)&&(!/^\/image\s+\S/i.test(rows[0].content)||rows[0].content.length>2055))return response({error:'Enter an image description of up to 2048 characters.'},400);
  const imagePrompt=imageCreationIntent(rows[0].content);
  if(imagePrompt){
    let generated;try{generated=await createWiseImage(env.AI,imagePrompt)}catch(e){return response({error:/quota|limit|429|neuron/i.test(String(e?.message||''))?'AI quota reached.':/^Image prompt/.test(String(e?.message||''))?'Could not prepare image prompt. Try a clearer description.':'Image generation unavailable. Try again.'},503)}
