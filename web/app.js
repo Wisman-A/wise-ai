@@ -305,7 +305,7 @@ function textOverlayRequest(question){
  // Only unambiguous text-only requests. Complex edits stay on the image model.
  const m=q.match(/^(?:naomba\s+|please\s+)?(?:ongeza|weka|andikia|add|insert|write)\s+(?:maneno|maandishi|text|the words|the text)\s*(?:yameandikwa|yaliyoandikwa|yanayosema|ya|saying|reading)?\s*[:\-]?\s*(.+)$/i);
  if(!m)return null;
- const rest=m[1].trim();
+ const rest=m[1].trim().replace(/\s+kwenye picha(?=\s*[.!]?$|\s*[.!]?\s*usibadilishe\b)/i,'').replace(/\s*[.!]?\s*usibadilishe (?:mtu, sura, nguo wala background|sura wala kitu kingine|chochote kingine|sura wala background)[.!]?$/i,'').trim().replace(/\s*[.]$/,'');
  const quoted=rest.match(/^["“]([^"”\r\n]{1,100})["”]\s*[.!]?$/);
  if(quoted)return quoted[1];
  if(/^happy birthday[.!]?$/i.test(rest))return rest.replace(/[.!]$/,'');
