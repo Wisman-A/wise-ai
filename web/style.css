@@ -122,3 +122,14 @@ html:not([data-theme=light]) .side-bottom,html[data-theme=light] .side-bottom{ba
 #chatImageToggle[aria-pressed=true]{background:var(--fg);color:var(--bg);border-radius:50%}
 
 .chat-image-open{border:0;background:none;padding:0;width:100%;display:block;cursor:zoom-in}#chatImageViewer{width:min(95vw,650px);max-height:92dvh;overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:20px;padding:14px}#chatImageViewer::backdrop{background:#000d}#viewerImage{width:100%;max-height:58dvh;object-fit:contain;display:block;border-radius:12px}.viewer-actions{display:flex;justify-content:space-around;gap:5px;margin:12px 0}.viewer-actions button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;min-width:0}.viewer-actions svg{width:23px;height:23px}.viewer-actions small{font-size:10px}.viewer-resize{display:flex;align-items:center;justify-content:space-between;padding:10px 0}.viewer-resize select,#viewerEditText{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}#viewerEditText{width:100%;box-sizing:border-box;margin:8px 0}#viewerApplyEdit{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px}#viewerNote{font-size:12px;color:var(--muted)}
+
+/* Keep attachments on their own row; never consume composer input width. */
+.composer>#mediaChip{display:flex;box-sizing:border-box;width:min(100%,420px);min-width:0;margin:0 0 8px;padding:6px 8px;gap:9px;align-items:center;background:var(--panel)}
+.composer>#mediaChip[hidden],#mediaPreview[hidden]{display:none!important}
+#mediaPreview{width:52px;height:52px;flex:0 0 52px;object-fit:cover;border-radius:8px;background:var(--hover)}
+#mediaChip .media-info{display:flex;flex:1 1 0;min-width:0;flex-direction:column;gap:3px;overflow:hidden}
+#mediaName{display:block;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mediaHint{font-size:10px;line-height:1.35;color:var(--muted)}
+#mediaChip #removeMedia{flex:0 0 30px;width:30px;height:30px;padding:0;display:grid;place-items:center}
+.composer #compose{width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:380px){.composer #compose{gap:2px}.composer #chatImageToggle,.composer #webSearchToggle,.composer #mic,.composer #attach{flex-basis:30px;width:30px;padding:4px}}
