@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.17';
+const APP_VERSION='0.8.18';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false;
@@ -226,7 +226,7 @@ function toggleAttachmentMenu(){
 }
 function openAttachmentInput(id){
  if(!session||busy)return;closeAttachmentMenu();
- const input=$(id);input.value='';input.click();
+ const input=$(id);if(pendingMedia?.loading){status('Reading current photo · remove it first to select another.');return}input.value='';input.click();
 }
 $('attach').onclick=toggleAttachmentMenu;
 $('attachCamera').onclick=()=>openAttachmentInput('cameraInput');
@@ -243,21 +243,65 @@ function cachedImageMime(base64){
  if(base64.startsWith('Qk'))return 'image/bmp';
  return null;
 }
+function imageReadError(code,message){const e=Error(message);e.code=code;return e}
+function validateImageBytes(base64){
+ const mime=cachedImageMime(base64);
+ if(!mime||!base64||base64.length>16000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw imageReadError('FORMAT','Unsupported or damaged image. Choose a JPG, PNG, WEBP or BMP.');
+ return 'data:'+mime+';base64,'+base64;
+}
+function bufferImageURL(buffer){
+ const bytes=new Uint8Array(buffer);if(!bytes.length||bytes.length>12000000)throw imageReadError('FORMAT','Image is empty or exceeds 12 MB.');
+ let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+ return validateImageBytes(btoa(binary));
+}
+async function imageReadDeadline(action,ms){
+ let timer;try{return await Promise.race([action(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(imageReadError('READ_TIMEOUT','Image reading timed out.')),ms)})])}finally{clearTimeout(timer)}
+}
 function readSelectedImage(file){
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();let done=false,timer;
   const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);reader.onload=reader.onerror=reader.onabort=null;if(error)reject(error);else resolve(value)};
-  reader.onload=()=>{const data=typeof reader.result==='string'?reader.result:'',comma=data.indexOf(','),base64=comma>=0?data.slice(comma+1):'',mime=cachedImageMime(base64);if(!mime||!base64||base64.length>16000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)){finish(Error('Unsupported or damaged image. Choose a JPG, PNG, WEBP or BMP.'));return}finish(null,'data:'+mime+';base64,'+base64)};
-  reader.onerror=()=>finish(Error('Image could not be read from your device. Choose a locally available photo.'));
-  reader.onabort=()=>finish(Error('Image reading cancelled.'));
-  timer=setTimeout(()=>{finish(Error('Reading image timed out. Choose the photo again.'));try{reader.abort()}catch{}},15000);
-  try{reader.readAsDataURL(file)}catch{finish(Error('Image could not be opened. Choose the photo again.'))}
+  reader.onload=()=>{try{const data=typeof reader.result==='string'?reader.result:'',comma=data.indexOf(',');finish(null,validateImageBytes(comma>=0?data.slice(comma+1):''))}catch(e){finish(e)}};
+  reader.onerror=()=>finish(imageReadError('READ_DENIED','FileReader could not access the photo.'));
+  reader.onabort=()=>finish(imageReadError('READ_DENIED','Image reading cancelled.'));
+  timer=setTimeout(()=>{finish(imageReadError('READ_TIMEOUT','Image reading timed out.'));try{reader.abort()}catch{}},8000);
+  try{reader.readAsDataURL(file)}catch{finish(imageReadError('READ_DENIED','Image could not be opened.'))}
  });
 }
 async function cacheSelectedImage(file){
- const src=await readSelectedImage(file),img=new Image();
- await waitMedia(img,'load',()=>{img.src=src});
- if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>30000000)throw Error('Invalid image dimensions or image too large.');
+ let src=null,formatError=null;
+ // Copy the selected bytes while the browser's file selection is still valid.
+ if(typeof file.arrayBuffer==='function'){
+  try{src=bufferImageURL(await imageReadDeadline(()=>file.arrayBuffer(),8000))}catch(e){if(e.code==='FORMAT')formatError=e}
+ }
+ if(!src&&!formatError){try{src=await readSelectedImage(file)}catch(e){if(e.code==='FORMAT')formatError=e}}
+ if(!src){
+  // Some mobile providers allow image decoding even if direct byte reads fail.
+  let url,bitmap;
+  try{
+   url=URL.createObjectURL(file);
+   const img=new Image();let decoded;
+   try{await waitMedia(img,'load',()=>{img.src=url});decoded=img}catch(e){
+    if(typeof createImageBitmap!=='function')throw e;
+    // Close any bitmap that arrives after the timeout.
+    let expired=false;
+    try{bitmap=await imageReadDeadline(()=>createImageBitmap(file).then(b=>{if(expired){b.close();throw Error('Decode expired')}return b}),8000)}catch(err){expired=true;throw err}
+    decoded=bitmap;
+   }
+   const w=decoded.naturalWidth||decoded.width,h=decoded.naturalHeight||decoded.height;
+   if(!w||!h||w*h>30000000)throw imageReadError('SIZE','Invalid image dimensions or image too large.');
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+   ctx.drawImage(decoded,0,0,w,h);src=canvas.toDataURL('image/png');
+   if(src.length>16000022||!src.startsWith('data:image/png;base64,'))throw imageReadError('SIZE','Decoded image exceeds the local size limit. Choose a smaller photo.');
+  }catch(e){
+   if(e.code==='SIZE')throw e;
+   if(formatError)throw formatError;
+   throw imageReadError('READ_DENIED','Cannot access photo from this picker. Try + → Files, then choose a photo saved on your device. If needed open WISE AI in Chrome.');
+  }finally{if(bitmap)bitmap.close();if(url)URL.revokeObjectURL(url)}
+ }
+ const img=new Image();
+ try{await waitMedia(img,'load',()=>{img.src=src})}catch{throw imageReadError('DECODE','Photo bytes were read but the image could not be decoded. Choose another JPG or PNG.')}
+ if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>30000000)throw imageReadError('SIZE','Invalid image dimensions or image too large.');
  return src;
 }
 async function handleAttachmentSelection(e){
@@ -279,7 +323,7 @@ async function handleAttachmentSelection(e){
   $('mediaPreview').src=src;$('mediaPreview').hidden=false;$('mediaHint').textContent='Image ready · describe what to change';status('Image ready');
  }catch(e){
   if(g!==generation||epoch!==mediaEpoch||pendingMedia!==selected)return;
-  clearMedia();status(e.message||'Cannot read selected image. Please attach it again.');
+  clearMedia();status(e.message||'Cannot read selected image. Try + → Files.');
  }
 }
 for(const id of ['cameraInput','photoInput','attachment'])$(id).onchange=handleAttachmentSelection;
