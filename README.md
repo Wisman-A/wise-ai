@@ -102,3 +102,6 @@ Neutral Swahili and English exact-match greetings are served directly by WISE To
 
 ## Core 0.7.5
 Restore natural model-generated greetings and context-appropriate humor in WISE AI per owner clarification. Image capability shortcuts and all existing model routes remain. Greetings again use the shared AI quota. No UI or database changes.
+
+## Core 0.7.6
+Strict user-scope instructions across chat engines. Attachment analysis through the plus button: JPG/PNG/WebP/BMP (12 MB, resized), exported design previews, MP4/WebM/MOV (40 MB, <=5 minutes, six timestamped visual samples, no audio), PDF/DOCX/XLSX/ODT/ODS (2 MB, Cloudflare Markdown conversion, <=24k extracted characters), text/code (100 KB/24k characters). Owner-authenticated analyze endpoint uses existing Gemma vision/text, one inference per file; no additional subscriptions or Tavily search. Original files are transient and not saved; only question, filename marker and analysis are stored. Reattach for further visual inspection; generic retry is disabled for attachment replies. No native PSD/AI/Figma project parsing, editing or full video/audio generation. Browser codec support and model runtime require real-device testing.
