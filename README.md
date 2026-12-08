@@ -93,3 +93,6 @@ Mobile glass sidebar: full-screen 30px backdrop blur, transparent sidebar with g
 
 ## Core 0.7.2
 Reduced sidebar WISE AI wordmark width from 112px to 78px. Original W mark, glass fade, login and all other layouts unchanged.
+
+## Core 0.7.3
+Simplified voice screen: compact expandable privacy disclosure, short provider attribution and explicit microphone confirmation, retained language selector and original mascot. Shortened nonessential chat, memory, Dot and image-screen copy without hiding capability limits. No engine or data changes.
