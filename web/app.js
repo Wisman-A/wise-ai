@@ -308,7 +308,7 @@ async function readChatImage(key){
 function isImageMessage(m){return ['FLUX.1 schnell · Image','FLUX.2 Klein · Image','FLUX.2 Klein 9B · Image','FLUX.2 Klein 4B · Image','WISE Canvas · Image','WISE Region · Image'].includes(m?.model)}
 function imageEngineInfo(m){
  if(m.model==='WISE Original')return 'Original uploaded image';
- if(m.model==='WISE Region · Image')return 'Selected area edited · Outside area preserved';
+ if(m.model==='WISE Region · Image')return 'Selected area edited · Outside area preserved · '+(String(m.content||'').match(/model (FLUX\.2 Klein(?: 9B| 4B)? · Image)/)?.[1]||'Local composite')+' · Final composite not visually verified';
  if(m.model==='WISE Canvas · Image')return 'Edited on device · Text overlay';
  const model=m.model.startsWith('FLUX.2 Klein')?'Edited by '+m.model.replace(' · Image',''):'Created by FLUX.1 schnell';
  const content=String(m.content||'');
@@ -351,7 +351,7 @@ $('viewerImage').addEventListener('pointerdown',e=>{if(!viewer?.selecting||e.but
 $('viewerImage').addEventListener('pointermove',e=>{if(!viewer?.selecting||!regionStart)return;const p=regionPoint(e,$('viewerImage'));if(p)paintEditRegion(p,regionBetween(regionStart,p))});
 $('viewerImage').addEventListener('pointerup',e=>{if(!viewer?.selecting||!regionStart)return;const p=regionPoint(e,$('viewerImage')),start=regionStart;regionStart=null;if(!p)return;const r=regionBetween(start,p);if(r.w<.025||r.h<.025){$('viewerRegionBox').hidden=true;return}viewer.region=r;viewer.selecting=false;$('viewerImage').classList.remove('selecting-region');$('viewerSelectRegion').setAttribute('aria-pressed','false');$('viewerSelectRegion').textContent='Select area again';$('viewerClearRegion').hidden=false;paintEditRegion(p,r);$('viewerNote').textContent='Only the selected rectangle will be replaced.'});
 $('viewerImage').addEventListener('pointercancel',resetEditRegion);
-window.addEventListener('resize',()=>{if(viewer?.region||viewer?.selecting)resetEditRegion()});
+window.addEventListener('resize',()=>{if(viewer?.selecting){resetEditRegion();return}if(viewer?.region){const p=regionPoint({clientX:0,clientY:0},$('viewerImage'));if(p)paintEditRegion(p,viewer.region)}});
 async function compositeEditRegion(original,data,region){
  const edited=new Image();await waitMedia(edited,'load',()=>{edited.src=imageSrc(data.image)});
  const w=original.naturalWidth,h=original.naturalHeight,ratio=w/h,outputRatio=edited.naturalWidth/edited.naturalHeight;
@@ -441,10 +441,11 @@ async function submitImageEdit(src,question,fileName='Selected image',region=nul
  question=question.replace(/^\/edit\s+/i,'').trim();
  if(!session||busy||!question.trim())return;
  const g0=generation,selected=pendingMedia,draft=$('prompt').value;
- if(question.length>2048){status('Edit request too long');return}
+ if(pendingEdit?.result&&pendingEdit.saveFailed){status('Retry save or dismiss the previous image preview first.');return}
+ if(question.length>(region?1750:2048)){status('Edit request too long');return}
  run(async g=>{
  if(g!==g0)return;
- const p={src,question,g,chat:active,stage:'Preparing image…',result:null};pendingEdit=p;
+ const p={src,question,g,chat:active,stage:'Preparing image…',result:null};pendingEdit=p;setImageNext(false);setSearchNext(false);
  if(selected)$('mediaChip').hidden=true;
  $('prompt').value='';resizeComposer();render();status(p.stage);
  const update=(stage)=>{if(g===generation&&pendingEdit===p){p.stage=stage;status(stage);render()}};
