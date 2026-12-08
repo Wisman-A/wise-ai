@@ -110,3 +110,5 @@ html:not([data-theme=light]) .side-bottom,html[data-theme=light] .side-bottom{ba
 #mediaChip{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:5px 8px;border:1px solid var(--line);border-radius:12px;max-width:100%;font-size:12px;color:var(--muted)}#mediaChip[hidden]{display:none!important}#mediaName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#removeMedia{padding:3px 10px;font-size:18px}
 
 #routerDialog p{line-height:1.5}#routerDialog #routerEnable,#routerDialog #routerSendOnce{display:block;width:100%;padding:12px;margin-top:8px;border:1px solid var(--line);border-radius:12px}#routerDialog button[hidden]{display:none}
+
+.answer-model{display:block;font-size:11px;opacity:.62;margin-top:10px;overflow-wrap:anywhere}
