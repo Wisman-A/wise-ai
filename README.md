@@ -81,3 +81,6 @@ Smart Tool Routing recognizes explicit public-image requests, web searches and s
 
 ## Core 0.6.8
 Image capability repair: exact common Swahili/English image capability questions receive an authoritative application-level answer without consuming model inference. All models receive accurate tool capability instructions. Clear image creation prompts (including /image) in the chat composer open the existing image studio with the prompt prefilled; generation still needs explicit confirmation, uses the existing FLUX.1 engine and shared daily quota, and produces a downloadable transient image in the studio. The original chat draft is retained and no image is automatically stored in chat history. Public web-image searches remain separate. No claims of image editing or uploaded-image analysis. No new secret, database or provider. Routing is heuristic; production device test remains required.
+
+## Core 0.6.9
+Read-only owner blueprint viewer in Settings. Content is fetched on demand from the separately RLS-protected wise_blueprints table; not bundled, not included in ordinary memory retrieval or standard export. Logout and close clear the DOM, stale async reads are discarded. Actual blueprint content is not committed. No public gateway changes.
