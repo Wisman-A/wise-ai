@@ -99,3 +99,6 @@ Simplified voice screen: compact expandable privacy disclosure, short provider a
 
 ## Core 0.7.4
 Neutral Swahili and English exact-match greetings are served directly by WISE Tools, without model inference. Shared model instructions prohibit unsolicited nicknames, late-night teasing and assumptions about personal routines. Longer messages still use normal context-aware routing. UI unchanged.
+
+## Core 0.7.5
+Restore natural model-generated greetings and context-appropriate humor in WISE AI per owner clarification. Image capability shortcuts and all existing model routes remain. Greetings again use the shared AI quota. No UI or database changes.
