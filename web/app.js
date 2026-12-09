@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.31';
+const APP_VERSION='0.8.32';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -764,15 +764,15 @@ function extractFollowupChoices(body){
  const options=nonempty.slice(start,end+1).map(x=>x.l.match(bullet)[1].replace(/\*\*/g,'').trim());
  if(options.some(x=>!x||x.length>160||/https?:|[\x60<>]|\[\d+\]/i.test(x))||new Set(options.map(x=>x.toLowerCase())).size!==count)return null;
  const sw=/\b(?:chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|niambie|mwelekeo|kuhusu|kwa mfano)\b/i.test(intro+' '+(hasCue?tail.l:''));
- return {start:nonempty[start].i,end:hasCue?tail.i:nonempty[end].i,options,sw};
+ return {start:nonempty[start].i,end:hasCue?tail.i:nonempty[end].i,options,sw,visual:/\b(?:picha|image|photo|illustration|visual|artistic|kidhani|kidhanifu|design|muonekano|style|mchoro|poster|flyer|logo)\b/i.test(intro)};
 }
 function renderFollowupChoices(el,choice,m){
  const group=document.createElement('div');group.className='wise-followup-choices';group.setAttribute('role','group');group.setAttribute('aria-label',choice.sw?'Chagua jibu':'Choose an option');
- const chat=active,g=generation;
+ const chat=active,g=generation,tiles=[];
  for(const option of choice.options){
   const b=document.createElement('button');b.type='button';b.className='wise-choice';
   const label=document.createElement('span');label.textContent=option;
-  const arrow=document.createElement('span');arrow.className='wise-choice-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');b.append(label,arrow);
+  const arrow=document.createElement('span');arrow.className='wise-choice-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');b.append(label,arrow);tiles.push(b);
   b.onclick=()=>{
    if(!session||busy||g!==generation||chat!==active||messages.at(-1)?.id!==m.id)return;
    const p=$('prompt');
@@ -782,6 +782,28 @@ function renderFollowupChoices(el,choice,m){
    $('compose').requestSubmit();
   };
   group.append(b);
+ }
+ if(choice.visual&&searchEnabled&&!choice.options.some(webSensitive)){
+  const examples=document.createElement('button');examples.type='button';examples.className='wise-visual-load';examples.textContent=choice.sw?'Mifano ya picha · hadi '+choice.options.length+' search credits':'Show image examples · up to '+choice.options.length+' search credits';
+  const note=document.createElement('small');note.className='wise-visual-note';note.textContent=choice.sw?'Ukibonyeza, machaguo haya yatatumwa Tavily kutafuta picha za umma.':'Tap to send these options to Tavily for public image references.';
+  examples.onclick=async()=>{
+   if(!session||busy||g!==generation||chat!==active||messages.at(-1)?.id!==m.id)return;
+   examples.disabled=true;examples.textContent=choice.sw?'Inatafuta picha…':'Finding images…';
+   try{
+    const result=await aiAPI('choice-images',{options:choice.options,confirm:true},20000);
+    if(g!==generation||chat!==active||messages.at(-1)?.id!==m.id||!group.isConnected)return;
+    let found=0;
+    for(let i=0;i<tiles.length;i++){
+     const item=result.images?.[i],url=safeWebUrl(item?.url,true);if(!url)continue;found++;
+     const img=document.createElement('img');img.className='wise-choice-image';img.alt='';img.loading='eager';img.decoding='async';img.referrerPolicy='no-referrer';
+     const source=document.createElement('a');source.className='wise-choice-source';source.href=url;source.target='_blank';source.rel='noopener noreferrer';source.textContent=new URL(url).hostname.replace(/^www\./,'');source.setAttribute('aria-label','Open reference image');
+     img.addEventListener('error',()=>{img.remove();source.remove()},{once:true});
+     tiles[i].classList.add('wise-choice-visual');tiles[i].prepend(img);tiles[i].after(source);img.src=url;
+    }
+    examples.remove();note.textContent=found?(choice.sw?'Picha za mfano kutoka mtandaoni · si picha zilizotengenezwa.':'Web reference images · not generated images.'):(choice.sw?'Hakuna picha iliyopatikana. Machaguo bado yanafanya kazi.':'No images found. Choices still work.');
+   }catch(e){if(g===generation&&chat===active&&group.isConnected){examples.disabled=false;examples.textContent=choice.sw?'Jaribu picha tena':'Retry examples';note.textContent=e.message||'Image search unavailable.'}}
+  };
+  group.append(examples,note);
  }
  el.append(group);
 }
