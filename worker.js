@@ -688,42 +688,65 @@ async function readMarketPlugin(data){
  return {items,asOf:new Date(now).toISOString()};
 }
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
+const GOOGLE_CONNECTORS=Object.freeze({drive:{scope:DRIVE_SCOPE,prefix:'WISE_GOOGLE'},gmail:{scope:'https://www.googleapis.com/auth/gmail.metadata',prefix:'WISE_GMAIL'},calendar:{scope:'https://www.googleapis.com/auth/calendar.events.readonly',prefix:'WISE_CALENDAR'}});
+function googleConfig(env,app){const p=GOOGLE_CONNECTORS[app];if(!Object.hasOwn(GOOGLE_CONNECTORS,app)||!p)return null;const id=env[p.prefix+'_CLIENT_ID'],secret=env[p.prefix+'_CLIENT_SECRET'];const duplicate=id&&Object.entries(GOOGLE_CONNECTORS).some(([name,c])=>name!==app&&env[c.prefix+'_CLIENT_ID']===id);return {scope:p.scope,id,secret,duplicate}}
+function scopeOK(scope,expected){return typeof scope==='string'&&scope.trim()===expected}
+async function googleRead(url,token){const r=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Google data unavailable. Check permissions or reconnect.');return r.json()}
+async function googleMetadata(app,token){
+ const str=(x,n=200)=>String(x??'').slice(0,n);
+ if(app==='gmail'){
+  const list=await googleRead('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=8&labelIds=INBOX',token);
+  const ids=(Array.isArray(list.messages)?list.messages:[]).slice(0,8).map(x=>x.id).filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(x));
+  const rows=await Promise.allSettled(ids.map(id=>googleRead('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&fields=payload(headers)',token)));
+  const files=rows.filter(x=>x.status==='fulfilled').map(x=>{const headers=Array.isArray(x.value.payload?.headers)?x.value.payload.headers:[],get=k=>str(headers.find(h=>String(h.name).toLowerCase()===k)?.value);return {name:get('subject')||'(No subject)',mimeType:get('from'),modifiedTime:get('date')}});
+  if(ids.length&&!files.length)throw Error('Inbox metadata unavailable.');
+  return {files,partial:!!list.nextPageToken||files.length!==ids.length};
+ }
+ if(app==='calendar'){
+  const now=new Date(),end=new Date(now.getTime()+30*86400000);
+  const data=await googleRead('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+new URLSearchParams({timeMin:now.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'30',fields:'nextPageToken,items(summary,start,end)'}),token);
+  return {files:(Array.isArray(data.items)?data.items:[]).slice(0,30).map(x=>({name:str(x.summary)||'(No title)',mimeType:str(x.start?.dateTime||x.start?.date),modifiedTime:str(x.end?.dateTime||x.end?.date)})),partial:!!data.nextPageToken};
+ }
+ throw Error('Unsupported metadata connector');
+}
 const CONNECTOR_ORIGIN='https://wise-ai.wismanangelo.workers.dev';
 const CONNECTOR_CALLBACK=CONNECTOR_ORIGIN+'/api/connect/google/callback';
-function connectorReady(env,origin){return origin===CONNECTOR_ORIGIN&&env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&!!env.WISE_CONNECTOR_KV&&!!env.WISE_GOOGLE_CLIENT_ID&&!!env.WISE_GOOGLE_CLIENT_SECRET&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')}
+function connectorReady(env,origin,app='drive'){const c=googleConfig(env,app);return origin===CONNECTOR_ORIGIN&&env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&!!env.WISE_CONNECTOR_KV&&!!c?.id&&!!c.secret&&!c.duplicate&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')}
 function connectorB64(b){return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function connectorBytes(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
 async function connectorKey(env){return crypto.subtle.importKey('raw',Uint8Array.from(env.WISE_CONNECTOR_ENCRYPTION_KEY.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['encrypt','decrypt'])}
 async function connectorSeal(env,obj,context){const iv=crypto.getRandomValues(new Uint8Array(12)),encoder=new TextEncoder(),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(context)},await connectorKey(env),encoder.encode(JSON.stringify(obj)));return connectorB64(iv)+'.'+connectorB64(new Uint8Array(cipher))}
 async function connectorOpen(env,raw,context){if(typeof raw!=='string'||raw.length>16000)throw Error('Invalid connector state');const [iv,cipher,extra]=raw.split('.');if(extra||!iv||!cipher)throw Error('Invalid connector state');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:connectorBytes(iv),additionalData:new TextEncoder().encode(context)},await connectorKey(env),connectorBytes(cipher))))}
 function driveScopeOK(scope){return typeof scope==='string'&&scope.trim()===DRIVE_SCOPE}
-async function googleToken(env,fields){const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.WISE_GOOGLE_CLIENT_ID,client_secret:env.WISE_GOOGLE_CLIENT_SECRET,...fields}),redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Google authorization expired or was rejected. Reconnect.');const data=await r.json();if(typeof data.access_token!=='string'||!data.access_token||data.access_token.length>8192||data.scope&&!driveScopeOK(data.scope))throw Error('Unexpected authorization scope. Reconnect using the dedicated read-only client.');return data}
+async function googleToken(env,fields,app='drive'){const config=googleConfig(env,app);const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.id,client_secret:config.secret,...fields}),redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Google authorization expired or was rejected. Reconnect.');const data=await r.json();if(typeof data.access_token!=='string'||!data.access_token||data.access_token.length>8192||data.scope&&!scopeOK(data.scope,config.scope))throw Error('Unexpected authorization scope. Reconnect using the dedicated read-only client.');return data}
 async function connectorAction(req,env,url,user){
- const action=url.pathname.slice('/api/ai/connector-'.length),ready=connectorReady(env,url.origin),key='drive:'+user.id,context='wise-drive-token:'+user.id;
- if(!['status','start','finish','disconnect','drive-list'].includes(action))return response({error:'Unknown connector'},404);
- if(!ready)return action==='status'?response({ready:false,connected:false}):response({error:'Google Drive OAuth setup required.'},503);
- const kv=env.WISE_CONNECTOR_KV;
- if(action==='status')return response({ready:true,connected:!!await kv.get(key)});
+ const action=url.pathname.slice('/api/ai/connector-'.length);
+ if(!['status','start','finish','disconnect','drive-list','list'].includes(action))return response({error:'Unknown connector'},404);
  if(Number(req.headers.get('Content-Length')||0)>10000)return response({error:'Invalid connector request'},413);
  const raw=await req.text();if(raw.length>10000)return response({error:'Invalid connector request'},413);
- const data=JSON.parse(raw);
+ const data=JSON.parse(raw),app=data.app??'drive';
+ if(typeof app!=='string'||!Object.hasOwn(GOOGLE_CONNECTORS,app)||action==='drive-list'&&app!=='drive')return response({error:'Unknown connector'},400);
+ const config=googleConfig(env,app),ready=connectorReady(env,url.origin,app),key=app+':'+user.id,context='wise-'+app+'-token:'+user.id;
+ if(!ready)return action==='status'?response({ready:false,connected:false}):response({error:'Google OAuth setup required.'},503);
+ const kv=env.WISE_CONNECTOR_KV;
+ if(action==='status')return response({ready:true,connected:!!await kv.get(key)});
  if(action==='start'){
   if(data.confirm!==true||! /^[A-Za-z0-9_-]{43}$/.test(data.challenge||''))return response({error:'Explicit read-only consent required.'},400);
   if(await kv.get(key))return response({error:'Disconnect the current account before connecting another.'},409);
-  const state=await connectorSeal(env,{uid:user.id,challenge:data.challenge,exp:Date.now()+600000},'wise-google-oauth-state');
-  const params=new URLSearchParams({client_id:env.WISE_GOOGLE_CLIENT_ID,redirect_uri:CONNECTOR_CALLBACK,response_type:'code',scope:DRIVE_SCOPE,access_type:'offline',prompt:'consent',code_challenge:data.challenge,code_challenge_method:'S256',state});
+  const state=await connectorSeal(env,{uid:user.id,app,challenge:data.challenge,exp:Date.now()+600000},'wise-google-oauth-state');
+  const params=new URLSearchParams({client_id:config.id,redirect_uri:CONNECTOR_CALLBACK,response_type:'code',scope:config.scope,access_type:'offline',prompt:'consent',code_challenge:data.challenge,code_challenge_method:'S256',state});
   return response({url:'https://accounts.google.com/o/oauth2/v2/auth?'+params});
  }
  if(action==='finish'){
   if(typeof data.code!=='string'||!data.code||data.code.length>2000||typeof data.verifier!=='string'||! /^[A-Za-z0-9_-]{43,128}$/.test(data.verifier))return response({error:'Invalid OAuth response'},400);
   let state;try{state=await connectorOpen(env,data.state,'wise-google-oauth-state')}catch{return response({error:'Invalid OAuth state'},400)}
   const challenge=connectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.verifier))));
-  if(state.uid!==user.id||state.exp<Date.now()||state.challenge!==challenge||await kv.get(key))return response({error:'Authorization expired or does not match this session.'},409);
-  const token=await googleToken(env,{grant_type:'authorization_code',code:data.code,redirect_uri:CONNECTOR_CALLBACK,code_verifier:data.verifier});
-  if(!driveScopeOK(token.scope)||typeof token.refresh_token!=='string'||!token.refresh_token||token.refresh_token.length>8192)return response({error:'Read-only scope or refresh permission not granted.'},403);
+  if(state.uid!==user.id||state.app!==app||state.exp<Date.now()||state.challenge!==challenge||await kv.get(key))return response({error:'Authorization expired or does not match this session.'},409);
+  const token=await googleToken(env,{grant_type:'authorization_code',code:data.code,redirect_uri:CONNECTOR_CALLBACK,code_verifier:data.verifier},app);
+  if(!scopeOK(token.scope,config.scope)||typeof token.refresh_token!=='string'||!token.refresh_token||token.refresh_token.length>8192)return response({error:'Read-only scope or refresh permission not granted.'},403);
   await kv.put(key,await connectorSeal(env,{refresh:token.refresh_token},context));return response({connected:true});
  }
- const stored=await kv.get(key);if(!stored)return action==='disconnect'?response({connected:false,revoked:true}):response({error:'Connect Google Drive first.'},409);
+ const stored=await kv.get(key);if(!stored)return action==='disconnect'?response({connected:false,revoked:true}):response({error:'Connect this Google app first.'},409);
  const token=await connectorOpen(env,stored,context);
  if(action==='disconnect'){
   if(data.confirm!==true)return response({error:'Confirm disconnect'},400);
@@ -731,7 +754,8 @@ async function connectorAction(req,env,url,user){
   await kv.delete(key);return response({connected:false,revoked});
  }
  // Never grant file content, modify, upload or delete access. Refresh only for explicit list requests.
- const fresh=await googleToken(env,{grant_type:'refresh_token',refresh_token:token.refresh});
+ const fresh=await googleToken(env,{grant_type:'refresh_token',refresh_token:token.refresh},app);
+ if(app!=='drive')return response(await googleMetadata(app,fresh.access_token));
  const r=await fetch('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q:'trashed = false',page_size:'30',fields:'nextPageToken,files(id,name,mimeType,modifiedTime)',orderBy:'modifiedTime desc'}),{headers:{Authorization:'Bearer '+fresh.access_token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!r.ok)return response({error:'Drive metadata unavailable. Check permissions or reconnect.'},503);
  const result=await r.json();return response({files:(Array.isArray(result.files)?result.files:[]).slice(0,30).map(x=>({name:String(x.name||'').slice(0,200),mimeType:String(x.mimeType||'').slice(0,100),modifiedTime:String(x.modifiedTime||'').slice(0,40)})),partial:!!result.nextPageToken});
