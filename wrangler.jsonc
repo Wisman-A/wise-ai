@@ -6,7 +6,8 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/session/*",
-      "/api/ai/*"
+      "/api/ai/*",
+      "/api/connect/*"
     ]
   },
   "workers_dev": true,
