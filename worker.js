@@ -650,13 +650,52 @@ async function publicRepoRead(data){
  if(code.includes('\0')||code.length>18000)throw Error('Source file exceeds the editor limit or is not text.');
  return {kind:'file',repo,path,code,sha:typeof result.sha==='string'?result.sha.slice(0,64):''};
 }
+const MARKET_APPS=['binance','dexscreener','frankfurter'];
+const MARKET_INTERVALS=['1m','5m','15m','30m','1h','4h','1d'];
+function marketRequest(data){
+ const app=data?.app,q=typeof data?.query==='string'?data.query.trim():'';
+ if(!MARKET_APPS.includes(app)||!q||q.length>100)throw Error('Enter a public market symbol.');
+ if(app==='binance'){const symbol=q.toUpperCase().replace(/[/\s-]/g,'');if(!/^[A-Z0-9]{5,24}$/.test(symbol))throw Error('Use a spot symbol such as BTCUSDT.');const interval=data.interval||'15m';if(!MARKET_INTERVALS.includes(interval))throw Error('Unsupported timeframe.');return {app,symbol,interval}}
+ if(app==='frankfurter'){const pair=q.toUpperCase().replace(/[/\s-]/g,'');if(!/^[A-Z]{6}$/.test(pair)||pair.slice(0,3)===pair.slice(3))throw Error('Use a currency pair such as EUR/USD.');return {app,base:pair.slice(0,3),quote:pair.slice(3)}}
+ if(!/^[A-Za-z0-9 ._/-]{1,100}$/.test(q))throw Error('Use a public token name, symbol or address.');return {app,q}
+}
+function marketNumber(v){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))?Number(v):null}
+function marketFmt(v){return v===null||!Number.isFinite(v)?'N/A':String(Number(v.toPrecision(8)))}
+function marketIndicators(candles){
+ const closes=candles.map(c=>c.close),n=closes.length,last=closes[n-1],sma=k=>n>=k?closes.slice(-k).reduce((a,b)=>a+b,0)/k:null;
+ let rsi=null;if(n>=15){let g=0,l=0;for(let i=1;i<=14;i++){const d=closes[i]-closes[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}g/=14;l/=14;for(let i=15;i<n;i++){const d=closes[i]-closes[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}rsi=l===0?(g===0?50:100):100-100/(1+g/l)}
+ const recent=candles.slice(-20);return {close:last,sma20:sma(20),sma50:sma(50),rsi14:rsi,high20:Math.max(...recent.map(c=>c.high)),low20:Math.min(...recent.map(c=>c.low)),volume20:recent.reduce((a,c)=>a+c.volume,0),change:n>=2?(last/closes[0]-1)*100:null}
+}
+async function readMarketPlugin(data){
+ const p=marketRequest(data);let url;
+ if(p.app==='binance')url='https://data-api.binance.vision/api/v3/klines?symbol='+p.symbol+'&interval='+p.interval+'&limit=101';
+ if(p.app==='dexscreener')url='https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(p.q);
+ if(p.app==='frankfurter'){const start=new Date(Date.now()-45*86400000).toISOString().slice(0,10);url='https://api.frankfurter.dev/v1/'+start+'..?base='+p.base+'&symbols='+p.quote}
+ const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'WISE-AI-Market-Reader/1.0'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error(r.status===429?'Provider request limit reached.':'Public provider unavailable or symbol unsupported.');
+ const raw=await r.text();if(raw.length>2000000)throw Error('Provider result too large.');const body=JSON.parse(raw),now=Date.now(),f=marketFmt;
+ if(p.app==='binance'){
+  const candles=(Array.isArray(body)?body:[]).slice(-101).filter(x=>Array.isArray(x)&&x.length>=7).map(x=>({time:marketNumber(x[0]),open:marketNumber(x[1]),high:marketNumber(x[2]),low:marketNumber(x[3]),close:marketNumber(x[4]),volume:marketNumber(x[5]),end:marketNumber(x[6])})).filter(x=>Object.values(x).every(Number.isFinite)&&x.end<now&&x.time>=0&&x.time<x.end&&x.open>0&&x.close>0&&x.low>0&&x.high>=Math.max(x.open,x.close)&&x.low<=Math.min(x.open,x.close)&&x.volume>=0).sort((a,b)=>a.time-b.time).filter((x,i,all)=>i===0||x.time>all[i-1].time).slice(-100);
+  if(candles.length<20)throw Error('No public market history sufficient for indicators.');
+  const m=marketIndicators(candles),last=candles.at(-1);return {items:[{title:p.symbol+' · '+p.interval+' · Binance Spot',description:'Closed candle: '+new Date(last.end).toISOString()+'\nClose '+f(m.close)+' · RSI(14) '+f(m.rsi14)+'\nSMA20 '+f(m.sma20)+' · SMA50 '+f(m.sma50)+'\n20-candle high '+f(m.high20)+' · low '+f(m.low20)+'\n20-candle volume '+f(m.volume20)+' (base asset)\nChange over '+candles.length+' closed candles: '+f(m.change)+'%\nSnapshot only; no trade signal.',url:'https://www.binance.com/en/markets'}],chart:{kind:'candles',label:p.symbol+' '+p.interval+' · closed spot candles',points:candles.slice(-60)},asOf:new Date(last.end).toISOString()}
+ }
+ if(p.app==='frankfurter'){
+  if(body.base!==p.base||!body.rates||typeof body.rates!=='object')throw Error('No public rates found for this currency pair.');
+  const points=Object.entries(body.rates).filter(([d,x])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&marketNumber(x?.[p.quote])>0).map(([d,x])=>({time:Date.parse(d),close:Number(x[p.quote])})).sort((a,b)=>a.time-b.time).slice(-45);if(!points.length)throw Error('No public rates found.');
+  const last=points.at(-1),date=new Date(last.time).toISOString().slice(0,10);return {items:[{title:p.base+'/'+p.quote+' · daily reference rate',description:'Latest published date: '+date+'\nRate '+f(last.close)+' '+p.quote+' per '+p.base+'\nPeriod change '+f((last.close/points[0].close-1)*100)+'%\nDaily reference data, not broker quotes or intraday candles.',url:'https://frankfurter.dev/v1/'}],chart:{kind:'line',label:p.base+'/'+p.quote+' · daily reference rates',points},asOf:date}
+ }
+ const items=(Array.isArray(body.pairs)?body.pairs:[]).slice(0,100).filter(x=>/^[a-zA-Z0-9_-]{1,40}$/.test(x?.chainId||'')&&/^[a-zA-Z0-9_-]{1,150}$/.test(x?.pairAddress||'')).slice(0,8).map(x=>{const clean=v=>String(v??'').slice(0,100),n=v=>f(marketNumber(v));return {title:clean(x.baseToken?.symbol)+'/'+clean(x.quoteToken?.symbol)+' · '+clean(x.chainId)+' / '+clean(x.dexId),description:'USD price '+n(x.priceUsd)+' · 24h change '+n(x.priceChange?.h24)+'%\nLiquidity USD '+n(x.liquidity?.usd)+' · 24h volume USD '+n(x.volume?.h24)+'\n24h buys '+n(x.txns?.h24?.buys)+' · sells '+n(x.txns?.h24?.sells)+'\nBase token: '+clean(x.baseToken?.address)+'\nPair: '+clean(x.pairAddress)+'\nFetched '+new Date(now).toISOString()+'; provider data may lag. Not a safety assessment.',url:'https://dexscreener.com/'+x.chainId+'/'+x.pairAddress}});
+ return {items,asOf:new Date(now).toISOString()};
+}
 function publicPluginRequest(data){
+ if(MARKET_APPS.includes(data?.app))return marketRequest(data);
  if(!data||!['wikipedia','openlibrary','pypi'].includes(data.app)||typeof data.query!=='string')throw Error('Unsupported public plugin.');
  const q=data.query.trim();if(!q||q.length>160||/[@<>]|https?:\/\/|\b(?:password|passcode|api.?key|secret|token|otp|nywila|nenosiri)\b/i.test(q))throw Error('Use a short public search term, not personal data.');
  if(data.app==='pypi'&&!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(q))throw Error('Enter a Python package name.');
  return {app:data.app,q};
 }
 async function readPublicPlugin(data){
+ if(MARKET_APPS.includes(data?.app))return readMarketPlugin(data);
  const {app,q}=publicPluginRequest(data),lang=data.language==='sw'?'sw':'en';
  let url;
  if(app==='wikipedia')url='https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit=8';
