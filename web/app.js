@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.40';
+const APP_VERSION='0.8.41';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1079,7 +1079,7 @@ async function finishGoogleConnector(g){
  let pending,verifier;try{const raw=sessionStorage.getItem('wise-google-return');if(!raw)return;sessionStorage.removeItem('wise-google-return');pending=JSON.parse(raw);verifier=JSON.parse(sessionStorage.getItem('wise-google-verifier')||'null');sessionStorage.removeItem('wise-google-verifier')}catch{return}
  if(!session||g!==generation||!verifier||!Object.hasOwn(googleApps,verifier.app||'')||verifier.owner!==userId()||Date.now()-verifier.at>600000){status('Google authorization expired. Connect again.');return}
  if(pending.error){status('Google authorization canceled or denied.');return}
- try{const out=await aiAPI('connector-finish',{app:verifier.app,code:pending.code,state:pending.state,verifier:verifier.verifier},25000);if(g===generation){status(out.connected?googleApps[verifier.app].name+' connected · Read only.':'Google connection not completed.');if(out.connected&&!busy&&!$('connectedDialog').open){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open)pluginOpen(app)}}}catch(e){if(g===generation)status(e.message||'Google authorization failed.')}
+ try{const out=await aiAPI('connector-finish',{app:verifier.app,code:pending.code,state:pending.state,verifier:verifier.verifier},25000);if(g===generation){status(out.connected?googleApps[verifier.app].name+' connected · Read only.':'Google connection not completed.');if(out.connected&&!busy&&!$('connectedDialog').open){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open)pluginOpen(app)}}}catch(e){if(g===generation){const message=e.message||'Google authorization failed.';status(message);if(!busy&&!devBusy){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open){pluginOpen(app,false);const epoch=pluginEpoch;await checkDriveConnector();if(g===generation&&epoch===pluginEpoch&&!driveConnectorState?.connected){$('driveStatus').textContent=message;$('driveStatus').setAttribute('role','alert')}}}}}
 }
 $('driveDisconnect').onclick=async()=>{
  if(!session||pluginBusy||!Object.hasOwn(googleApps,pluginSelected?.[0]||'')||!driveConnectorState?.connected)return;
@@ -1104,9 +1104,9 @@ $('pluginAnalyze').onclick=()=>{
  const app=pluginSelected[0],query=$('pluginQuery').value.trim(),interval=$('pluginInterval').value;if(!query||query.length>100||!/^[A-Za-z0-9 ._/-]+$/.test(query)){$('pluginQueryStatus').textContent='Enter a public market symbol first.';return}
  const text='/market '+app+' '+query+(app==='binance'?' '+interval:'');closeConnectedApps();switchWorkspace('home');$('prompt').value=text;resizeComposer();$('prompt').focus();status('Market analysis ready · Send to fetch public data only.');
 };
-function pluginOpen(app){
+function pluginOpen(app,check=true){
  pluginEpoch++;pluginBusy=false;pluginSelected=app;$('pluginDirectory').hidden=true;$('pluginSearchWrap').hidden=true;$('pluginTitle').textContent=app[1];$('pluginDetail').hidden=false;$('pluginGithub').hidden=app[0]!=='github';$('pluginPublicSearch').hidden=!app[5]||app[0]==='github';$('pluginDetailLogo').replaceChildren(pluginIcon(app));$('pluginDetailName').textContent=app[1];$('pluginDetailDescription').textContent=app[2];$('pluginDetailStatus').textContent=app[5]?'Available · Public access only':'Not connected · Account integration is not implemented yet.';$('pluginOfficial').href=app[3];$('pluginQuery').value='';$('pluginResults').replaceChildren();$('pluginQueryStatus').textContent='';$('pluginQueryRun').disabled=false;$('pluginQuery').disabled=false;$('pluginQuery').placeholder=app[0]==='pypi'?'Python package name':'Search public information';$('pluginLanguage').hidden=app[0]!=='wikipedia';$('pluginInterval').hidden=app[0]!=='binance';$('pluginMarketNote').hidden=app[4]!=='Trading';$('pluginQuery').placeholder=({binance:'BTCUSDT or SOLUSDT',dexscreener:'SOL/USDC or token address',frankfurter:'EUR/USD or GBP/JPY'})[app[0]]||$('pluginQuery').placeholder;
- $('driveConnector').hidden=!Object.hasOwn(googleApps,app[0]);$('driveFiles').replaceChildren();$('driveList').disabled=false;driveConnectorState=null;if(Object.hasOwn(googleApps,app[0])){$('driveNote').textContent=googleApps[app[0]].note+' No write access. No data sent to AI. Google asks for permission.';$('driveList').textContent=googleApps[app[0]].list;void checkDriveConnector();}$('pluginAnalyze').hidden=!['binance','dexscreener','frankfurter'].includes(app[0]);$('pluginPin').hidden=!app[5];$('pluginPin').textContent=pluginPins().includes(app[0])?'Remove from Installed':'Add to Installed';
+ $('driveConnector').hidden=!Object.hasOwn(googleApps,app[0]);$('driveFiles').replaceChildren();$('driveList').disabled=false;driveConnectorState=null;if(Object.hasOwn(googleApps,app[0])){$('driveNote').textContent=googleApps[app[0]].note+' No write access. No data sent to AI. Google asks for permission.';$('driveList').textContent=googleApps[app[0]].list;if(check)void checkDriveConnector();}$('pluginAnalyze').hidden=!['binance','dexscreener','frankfurter'].includes(app[0]);$('pluginPin').hidden=!app[5];$('pluginPin').textContent=pluginPins().includes(app[0])?'Remove from Installed':'Add to Installed';
 }
 function openConnectedApps(){if(!session||busy||devBusy)return;sidebar(false);pluginInstalledOnly=false;$('pluginSearch').value='';$('pluginCategory').value='';pluginHome();if(!$('connectedDialog').open)$('connectedDialog').showModal()}
 $('pluginBack').onclick=()=>{if(pluginSelected)pluginHome();else closeConnectedApps()};
@@ -1188,3 +1188,5 @@ let fullHeight=window.visualViewport?.height||window.innerHeight,lastWidth=windo
 window.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('resize',syncViewport);syncViewport();
 updateGreetings();setInterval(updateGreetings,60000);clearSession('',true);playIntro();restoreSession();checkUpdate();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});setInterval(()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})},60000)}).catch(console.warn);
+
+$('wiseDataControls').onclick=()=>{if(session)openConnectedApps()};
