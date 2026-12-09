@@ -627,6 +627,29 @@ async function visualChoiceImages(env,queries){
  const hosts=new Set(),used=new Set();
  return sets.map(list=>{const candidates=list.filter(x=>!used.has(x.url)),image=candidates.find(x=>!hosts.has(new URL(x.url).hostname))||candidates[0];if(!image)return null;used.add(image.url);hosts.add(new URL(image.url).hostname);return image});
 }
+const CONNECTED_EXT=/\.(?:js|mjs|ts|py|html?|css|sql|json|mq5|mqh|md|txt)$/i;
+function publicRepoInput(data){
+ if(!data||typeof data.repo!=='string'||! /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(data.repo)||data.repo.split('/').some(p=>p==='.'||p==='..'))throw Error('Enter a public repository as owner/name.');
+ const path=data.path??'';
+ if(typeof path!=='string'||path.length>300||(path&&!path.split('/').every(p=>/^[A-Za-z0-9_. -]{1,100}$/.test(p)&&p!=='.'&&p!=='..')))throw Error('Unsupported repository path.');
+ return {repo:data.repo,path};
+}
+async function publicRepoRead(data){
+ const {repo,path}=publicRepoInput(data);
+ const url='https://api.github.com/repos/'+repo.split('/').map(encodeURIComponent).join('/')+'/contents'+(path?'/'+path.split('/').map(encodeURIComponent).join('/'):'');
+ const r=await fetch(url,{headers:{'Accept':'application/vnd.github+json','User-Agent':'WISE-AI-Public-Repository-Reader','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error(r.status===404?'Public repository or path not found. Private access is not connected.':r.status===403||r.status===429?'GitHub public API limit reached or access denied.':'GitHub temporarily unavailable.');
+ const raw=await r.text();if(raw.length>2000000)throw Error('Repository response too large.');
+ const result=JSON.parse(raw);
+ if(Array.isArray(result)){
+  const entries=result.filter(x=>x&&['file','dir'].includes(x.type)&&typeof x.name==='string'&&typeof x.path==='string').filter(x=>{try{return publicRepoInput({repo,path:x.path}).path===x.path&&x.path===(path?path+'/':'')+x.name}catch{return false}}).sort((x,y)=>(x.type==='dir'?0:1)-(y.type==='dir'?0:1)||x.name.localeCompare(y.name)).slice(0,80).map(x=>({name:x.name,path:x.path,type:x.type,readable:x.type==='dir'||(CONNECTED_EXT.test(x.path)&&Number.isFinite(x.size)&&x.size<=72000)}));
+  return {kind:'directory',repo,path,entries,partial:result.length>80};
+ }
+ if(!result||result.type!=='file'||result.path!==path||!CONNECTED_EXT.test(path)||result.encoding!=='base64'||typeof result.content!=='string'||result.size>72000||result.content.length>110000||result.submodule_git_url||result.target)throw Error('Unsupported source file or file too large.');
+ const binary=atob(result.content.replace(/\s/g,''));const code=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,c=>c.charCodeAt(0)));
+ if(code.includes('\0')||code.length>18000)throw Error('Source file exceeds the editor limit or is not text.');
+ return {kind:'file',repo,path,code,sha:typeof result.sha==='string'?result.sha.slice(0,64):''};
+}
 async function aiRoute(req,env,url){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
@@ -634,6 +657,12 @@ async function aiRoute(req,env,url){
  try{
  const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
+ if(url.pathname==='/api/ai/github-public'){
+  if(Number(req.headers.get('Content-Length')||0)>4000)return response({error:'Invalid repository request.'},413);
+  const raw=await req.text();if(raw.length>4000)return response({error:'Invalid repository request.'},413);
+  let data;try{data=JSON.parse(raw);publicRepoInput(data)}catch(e){return response({error:'Enter a valid public repository and path.'},400)}
+  try{return response(await publicRepoRead(data))}catch(e){const msg=String(e?.message||'');return response({error:/^(Public repository|GitHub|Unsupported source|Repository response|Source file)/.test(msg)?msg:'Could not read public repository.'},503)}
+ }
  const enabled=env.WISE_FREE_PLAN_CONFIRMED==='true'&&!!env.AI;
  if(url.pathname==='/api/ai/status')return response({enabled,model:enabled?'WISE Auto':null,engines:enabled?Object.values(ENGINES).map(x=>x.label):[],openrouterEnabled:enabled&&!!env.OPENROUTER_API_KEY,geminiTextEnabled:enabled&&geminiTextAvailable(env),searchEnabled:enabled&&env.WISE_SEARCH_FREE_CONFIRMED==='true'&&!!env.TAVILY_API_KEY});
  if(url.pathname==='/api/ai/choice-images'){
