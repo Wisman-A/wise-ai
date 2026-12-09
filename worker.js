@@ -650,6 +650,27 @@ async function publicRepoRead(data){
  if(code.includes('\0')||code.length>18000)throw Error('Source file exceeds the editor limit or is not text.');
  return {kind:'file',repo,path,code,sha:typeof result.sha==='string'?result.sha.slice(0,64):''};
 }
+function publicPluginRequest(data){
+ if(!data||!['wikipedia','openlibrary','pypi'].includes(data.app)||typeof data.query!=='string')throw Error('Unsupported public plugin.');
+ const q=data.query.trim();if(!q||q.length>160||/[@<>]|https?:\/\/|\b(?:password|passcode|api.?key|secret|token|otp|nywila|nenosiri)\b/i.test(q))throw Error('Use a short public search term, not personal data.');
+ if(data.app==='pypi'&&!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(q))throw Error('Enter a Python package name.');
+ return {app:data.app,q};
+}
+async function readPublicPlugin(data){
+ const {app,q}=publicPluginRequest(data),lang=data.language==='sw'?'sw':'en';
+ let url;
+ if(app==='wikipedia')url='https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit=8';
+ if(app==='openlibrary')url='https://openlibrary.org/search.json?q='+encodeURIComponent(q)+'&fields=key,title,author_name,first_publish_year&limit=8';
+ if(app==='pypi')url='https://pypi.org/pypi/'+encodeURIComponent(q)+'/json';
+ const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'WISE-AI-Public-Plugins/1.0 (https://wise-ai.wismanangelo.workers.dev)'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error(r.status===404?'No public result found.':r.status===429?'Provider request limit reached.':'Public provider unavailable.');
+ const raw=await r.text();if(raw.length>3000000)throw Error('Provider result too large.');
+ const body=JSON.parse(raw),clean=x=>String(x??'').replace(/<[^>]*>/g,'').slice(0,500);let items=[];
+ if(app==='wikipedia')items=(Array.isArray(body.pages)?body.pages:[]).slice(0,8).filter(x=>typeof x.key==='string'&&x.key.length<300).map(x=>({title:clean(x.title),description:clean(x.description||x.excerpt),url:'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(x.key)}));
+ if(app==='openlibrary')items=(Array.isArray(body.docs)?body.docs:[]).slice(0,8).filter(x=>/^\/works\/OL\d+W$/.test(x.key)).map(x=>({title:clean(x.title),description:clean((Array.isArray(x.author_name)?x.author_name.slice(0,3).join(', '):'')+(x.first_publish_year?' · '+x.first_publish_year:'')),url:'https://openlibrary.org'+x.key}));
+ if(app==='pypi'&&body.info&&typeof body.info.name==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(body.info.name))items=[{title:clean(body.info.name),description:clean('Version '+body.info.version+' · '+(body.info.summary||'')),url:'https://pypi.org/project/'+encodeURIComponent(body.info.name)+'/'}];
+ return {items};
+}
 async function aiRoute(req,env,url){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
@@ -657,6 +678,12 @@ async function aiRoute(req,env,url){
  try{
  const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
+ if(url.pathname==='/api/ai/plugin-public'){
+  if(Number(req.headers.get('Content-Length')||0)>2000)return response({error:'Invalid plugin request.'},413);
+  const raw=await req.text();if(raw.length>2000)return response({error:'Invalid plugin request.'},413);
+  let data;try{data=JSON.parse(raw);publicPluginRequest(data)}catch(e){return response({error:e.message||'Invalid plugin request.'},400)}
+  try{return response(await readPublicPlugin(data))}catch(e){const msg=String(e?.message||'');return response({error:/^(No public|Provider|Public provider)/.test(msg)?msg:'Public plugin unavailable.'},503)}
+ }
  if(url.pathname==='/api/ai/github-public'){
   if(Number(req.headers.get('Content-Length')||0)>4000)return response({error:'Invalid repository request.'},413);
   const raw=await req.text();if(raw.length>4000)return response({error:'Invalid repository request.'},413);
