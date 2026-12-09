@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.40';
+const APP_VERSION='0.8.41';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1079,7 +1079,7 @@ async function finishGoogleConnector(g){
  let pending,verifier;try{const raw=sessionStorage.getItem('wise-google-return');if(!raw)return;sessionStorage.removeItem('wise-google-return');pending=JSON.parse(raw);verifier=JSON.parse(sessionStorage.getItem('wise-google-verifier')||'null');sessionStorage.removeItem('wise-google-verifier')}catch{return}
  if(!session||g!==generation||!verifier||!Object.hasOwn(googleApps,verifier.app||'')||verifier.owner!==userId()||Date.now()-verifier.at>600000){status('Google authorization expired. Connect again.');return}
  if(pending.error){status('Google authorization canceled or denied.');return}
- try{const out=await aiAPI('connector-finish',{app:verifier.app,code:pending.code,state:pending.state,verifier:verifier.verifier},25000);if(g===generation){status(out.connected?googleApps[verifier.app].name+' connected · Read only.':'Google connection not completed.');if(out.connected&&!busy&&!$('connectedDialog').open){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open)pluginOpen(app)}}}catch(e){if(g===generation)status(e.message||'Google authorization failed.')}
+ try{const out=await aiAPI('connector-finish',{app:verifier.app,code:pending.code,state:pending.state,verifier:verifier.verifier},25000);if(g===generation){status(out.connected?googleApps[verifier.app].name+' connected · Read only.':'Google connection not completed.');if(out.connected&&!busy&&!$('connectedDialog').open){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open)pluginOpen(app)}}}catch(e){if(g===generation){const message=e.message||'Google authorization failed.';status(message);if(!busy&&!devBusy){openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]===verifier.app);if(app&&$('connectedDialog').open){pluginOpen(app);const epoch=pluginEpoch;await checkDriveConnector();if(g===generation&&epoch===pluginEpoch&&!driveConnectorState?.connected){$('driveStatus').textContent=message;$('driveStatus').setAttribute('role','alert')}}}}}
 }
 $('driveDisconnect').onclick=async()=>{
  if(!session||pluginBusy||!Object.hasOwn(googleApps,pluginSelected?.[0]||'')||!driveConnectorState?.connected)return;
@@ -1188,3 +1188,5 @@ let fullHeight=window.visualViewport?.height||window.innerHeight,lastWidth=windo
 window.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('resize',syncViewport);syncViewport();
 updateGreetings();setInterval(updateGreetings,60000);clearSession('',true);playIntro();restoreSession();checkUpdate();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});setInterval(()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})},60000)}).catch(console.warn);
+
+$('wiseDataControls').onclick=()=>{if(session)openConnectedApps()};
