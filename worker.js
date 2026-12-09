@@ -656,8 +656,9 @@ async function aiRoute(req,env,url){
    return response({message:list[0],model:artifact.model});
  }
  const agentMatch=rows[0].content.match(/^\/agent(?:-web)?\s+([\s\S]+)$/i);const agentWeb=/^\/agent-web\s+\S/i.test(rows[0].content);if(/^\/agent(?:-web)?\b/i.test(rows[0].content)&&(!agentMatch||!agentMatch[1].trim()||agentMatch[1].length>2000))return response({error:'Enter an agent task of 1–2000 characters.'},400);
- let imagePrompt=agentMatch||/^\/research\b/i.test(rows[0].content)?null:imageCreationIntent(rows[0].content);
- if(!imagePrompt&&!agentMatch&&!/^\/research\b/i.test(rows[0].content)&&isImageContinue(rows[0].content)){const previous=rows.slice(1).find(r=>r.role==='user');if(previous)imagePrompt=imageCreationIntent(previous.content);}
+ const memoryCommand=wiseMemoryIntent(rows[0].content);const directMemory=memoryCommand.kind==='save'||memoryCommand.kind==='status';
+ let imagePrompt=directMemory||agentMatch||/^\/research\b/i.test(rows[0].content)?null:imageCreationIntent(rows[0].content);
+ if(!directMemory&&!imagePrompt&&!agentMatch&&!/^\/research\b/i.test(rows[0].content)&&isImageContinue(rows[0].content)){const previous=rows.slice(1).find(r=>r.role==='user');if(previous)imagePrompt=imageCreationIntent(previous.content);}
 
  if(imagePrompt){
    let generated;try{generated=await createWiseImage(env.AI,imagePrompt,env)}catch(e){return response({error:/quota|limit|429|neuron/i.test(String(e?.message||''))?'AI quota reached.':/^Image verification/.test(String(e?.message||''))?'Image did not pass the visual review. Try a more precise description.':/^Image prompt/.test(String(e?.message||''))?'Could not prepare image prompt. Try a clearer description.':'Image generation unavailable. Try again.'},503)}
