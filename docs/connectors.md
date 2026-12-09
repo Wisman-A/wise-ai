@@ -1,0 +1,12 @@
+# WISE Connector V1
+
+Market analysis requires no account credentials: Binance Spot, DEX Screener and Frankfurter use public GET endpoints only. Use `/market binance BTCUSDT 15m`, `/market dexscreener SOL/USDC`, or `/market frankfurter EUR/USD`. No order, transfer, withdrawal, account balance or broker login endpoints exist. No live XAUUSD or options-chain feed. The optional AI explanation uses the existing free-plan gated Workers AI and only public snapshot data. It may fail, in which case the snapshot remains available.
+
+## Google Drive metadata OAuth setup
+
+1. Create a dedicated OAuth web client in Google Cloud, enable Drive API, configure consent/test users and satisfy Google verification requirements. Register exactly `https://wise-ai.wismanangelo.workers.dev/api/connect/google/callback`. Request only `https://www.googleapis.com/auth/drive.metadata.readonly`. Do not reuse a client that has broader permissions.
+2. Create a private dedicated Workers KV namespace; bind it as `WISE_CONNECTOR_KV` to the private WISE AI Worker. Do not share with public hosting. Persist the binding in deployment configuration using its real ID. Keep no placeholder or secret in Git.
+3. Set Worker secrets `WISE_GOOGLE_CLIENT_ID`, `WISE_GOOGLE_CLIENT_SECRET`, and `WISE_CONNECTOR_ENCRYPTION_KEY` (32 cryptographically random bytes encoded as 64 hex characters). Do not share these in chat. Preserve the encryption key securely; rotating it without migration invalidates stored credentials. Set `WISE_CONNECTOR_FREE_CONFIRMED=true` after reviewing plan quotas. Deploy. No provisioning or billing changes are automated.
+4. Open Plugins > Google Drive > Connect with Google. Consent is provider-hosted; OAuth uses a same-tab callback, PKCE, expiring owner-bound encrypted state. Refresh token encrypted with AES-GCM in private KV. File listing is limited to latest 30 metadata records. No file contents, edits, uploads, deletes or transfer to AI. Disconnect attempts Google revocation and removes local stored authorization; if revocation fails, revoke at https://myaccount.google.com/permissions. KV propagation may delay status changes. No automatic background reads.
+
+Other account plugins still require individual provider integrations. Live OAuth and Cloudflare configuration have not been tested. Do not use a production account until end-to-end authorization, refresh, denied consent and revocation have been verified.
