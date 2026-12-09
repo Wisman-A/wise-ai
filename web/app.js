@@ -760,7 +760,7 @@ function extractFollowupChoices(body){
  const count=end-start+1;if(count<2||count>6||start===0)return null;
  const intro=nonempty.slice(Math.max(0,start-2),start).map(x=>x.l).join(' ');
  const question=/\?|(?:choose|pick|select|chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|which|would you like|what would you)/i.test(intro);
- if(!question||(!hasCue&&!/\?|(?:chagua|choose|pick|select)\b/i.test(intro)))return null;
+ if(!question||(!hasCue&&!/\b(?:chagua|choose|pick|select|unataka|ungependa|unapendelea|tuchunguze|tuanze|which|would you like|what would you)\b/i.test(intro)))return null;
  const options=nonempty.slice(start,end+1).map(x=>x.l.match(bullet)[1].replace(/\*\*/g,'').trim());
  if(options.some(x=>!x||x.length>160||/https?:|[\x60<>]|\[\d+\]/i.test(x))||new Set(options.map(x=>x.toLowerCase())).size!==count)return null;
  const sw=/\b(?:chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|niambie|mwelekeo|kuhusu|kwa mfano)\b/i.test(intro+' '+(hasCue?tail.l:''));
