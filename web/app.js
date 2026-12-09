@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.30';
+const APP_VERSION='0.8.31';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -153,7 +153,7 @@ $('bootRetry').onclick=()=>restoreSession();
 async function run(fn){if(!session||busy)return;busy=true;const g=generation;$('compose').querySelector('[type=submit]').disabled=true;try{await fn(g)}catch(e){if(g===generation){if(e.status===401){try{await renewSession(true);status('Session renewed · retry the action')}catch(err){if(session)status('Connection interrupted · retrying automatically')}}else status(e.message||'Connection error.')}}finally{if(g===generation){busy=false;$('compose').querySelector('[type=submit]').disabled=false;render();if(voiceConversation&&!callPaused&&!speaking&&!recognition&&$('voiceCall').dataset.state==='thinking')pauseCall('Reply unavailable. Tap Continue to try again.')}}}
 async function refreshLists(g){const [p,c]=await Promise.all([table('wise_projects','select=id,name,pinned,archived&order=pinned.desc,created_at.desc&limit=1000'),table('wise_chats','select=id,project_id,title,updated_at,pinned,archived&order=pinned.desc,updated_at.desc&limit=1000')]);if(g!==generation)return;projects=p;chats=c;render()}
 function newChat(){if(busy)return;switchWorkspace('home',true);}
-function render(){updateGreetings();const c=chats.find(x=>x.id===active);const page=document.body.dataset.page||'home';$('retryAnswer').hidden=!(aiEnabled&&active&&messages.at(-1)?.role==='user'&&!busy);$('intro').hidden=page!=='home'||!!active;$('dotPage').hidden=page!=='dot'||!!active;$('messages').hidden=page==='more';$('messages').replaceChildren();for(const m of messages){const el=document.createElement('div');el.className='message '+(m.role==='assistant'?'assistant':'');const time=document.createElement('small');time.textContent=m.role+' · '+new Date(m.created_at).toLocaleString();el.title=time.textContent;if(m.role==='assistant'){const artifact=readLiveArtifact(m.content);if(artifact){renderLiveArtifact(el,m,artifact)}else if(isImageMessage(m)){renderChatImage(el,m)}else renderAnswer(el,m.content);if(!isImageMessage(m)&&typeof m.model==='string'&&m.model){const model=document.createElement('small');model.className='answer-model';model.textContent=m.model;el.append(model)}const actions=answerActions(m);el.append(actions)}else el.append(document.createTextNode(m.content.replace(/^\/(?:search|image|research|agent(?:-web)?|website(?:-edit)?)\s+/i,'')));$('messages').append(el)}
+function render(){updateGreetings();const c=chats.find(x=>x.id===active);const page=document.body.dataset.page||'home';$('retryAnswer').hidden=!(aiEnabled&&active&&messages.at(-1)?.role==='user'&&!busy);$('intro').hidden=page!=='home'||!!active;$('dotPage').hidden=page!=='dot'||!!active;$('messages').hidden=page==='more';$('messages').replaceChildren();for(const m of messages){const el=document.createElement('div');el.className='message '+(m.role==='assistant'?'assistant':'');const time=document.createElement('small');time.textContent=m.role+' · '+new Date(m.created_at).toLocaleString();el.title=time.textContent;if(m.role==='assistant'){const artifact=readLiveArtifact(m.content);if(artifact){renderLiveArtifact(el,m,artifact)}else if(isImageMessage(m)){renderChatImage(el,m)}else renderAnswer(el,m.content,m);if(!isImageMessage(m)&&typeof m.model==='string'&&m.model){const model=document.createElement('small');model.className='answer-model';model.textContent=m.model;el.append(model)}const actions=answerActions(m);el.append(actions)}else el.append(document.createTextNode(m.content.replace(/^\/(?:search|image|research|agent(?:-web)?|website(?:-edit)?)\s+/i,'')));$('messages').append(el)}
  renderPendingEdit();renderOrganization();$('workspace').scrollTop=$('workspace').scrollHeight
 }
 
@@ -749,10 +749,46 @@ function renderLiveArtifact(el,m,a){
  btn('Export HTML',()=>{status('Exported source may run outside preview restrictions. Review before opening or hosting.');const url=URL.createObjectURL(new Blob([a.html],{type:'text/html;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='wise-website.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  card.append(title,note,controls,frame,code);el.append(card);
 }
-function renderAnswer(el,text){const {body,sources,images}=splitWebSources(text);
+function extractFollowupChoices(body){
+ // Only render a short trailing list that is clearly an invitation to choose, not ordinary answer lists.
+ const lines=String(body).split('\n'),nonempty=lines.map((l,i)=>({l:l.trim(),i})).filter(x=>x.l);
+ if(nonempty.length<3||nonempty.some(x=>/^\x60{3}|^\[WISE_/.test(x.l)))return null;
+ const cue=/^(?:\*\*)?(?:piga mwelekeo|chagua(?:\s+(?:moja|mojawapo|unachotaka|unachopendelea|jibu|kipengele|mwelekeo|hapa))?|niambie (?:unachotaka|unachopendelea|uchaguo wako)|choose(?:\s+(?:one|an option|your preferred option))?|pick(?:\s+(?:one|an option))?|select(?:\s+(?:one|an option))?|which (?:one|option) (?:do you prefer|would you like)|let me know which(?: one)?)(?:\*\*)?[.!?:\s]*$/i;
+ let end=nonempty.length-1,tail=nonempty[end];const hasCue=cue.test(tail.l);if(hasCue)end--;
+ const bullet=/^(?:[-*•]\s+|\d{1,2}[.)]\s+)(.+)$/;
+ let start=end;while(start>=0&&bullet.test(nonempty[start].l))start--;start++;
+ const count=end-start+1;if(count<2||count>6||start===0)return null;
+ const intro=nonempty.slice(Math.max(0,start-2),start).map(x=>x.l).join(' ');
+ const question=/\?|(?:choose|pick|select|chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|which|would you like|what would you)/i.test(intro);
+ if(!question||(!hasCue&&!/\?|(?:chagua|choose|pick|select)\b/i.test(intro)))return null;
+ const options=nonempty.slice(start,end+1).map(x=>x.l.match(bullet)[1].replace(/\*\*/g,'').trim());
+ if(options.some(x=>!x||x.length>160||/https?:|[\x60<>]|\[\d+\]/i.test(x))||new Set(options.map(x=>x.toLowerCase())).size!==count)return null;
+ const sw=/\b(?:chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|niambie|mwelekeo|kuhusu|kwa mfano)\b/i.test(intro+' '+(hasCue?tail.l:''));
+ return {start:nonempty[start].i,end:hasCue?tail.i:nonempty[end].i,options,sw};
+}
+function renderFollowupChoices(el,choice,m){
+ const group=document.createElement('div');group.className='wise-followup-choices';group.setAttribute('role','group');group.setAttribute('aria-label',choice.sw?'Chagua jibu':'Choose an option');
+ const chat=active,g=generation;
+ for(const option of choice.options){
+  const b=document.createElement('button');b.type='button';b.className='wise-choice';
+  const label=document.createElement('span');label.textContent=option;
+  const arrow=document.createElement('span');arrow.className='wise-choice-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');b.append(label,arrow);
+  b.onclick=()=>{
+   if(!session||busy||g!==generation||chat!==active||messages.at(-1)?.id!==m.id)return;
+   const p=$('prompt');
+   if(p.value.trim()||pendingMedia||pendingEdit?.result){status(choice.sw?'Malizia ujumbe uliopo, kisha chagua tena.':'Finish your current draft before choosing.');return}
+   const answer=(choice.sw?'Nimechagua: ':'I choose: ')+option;
+   setImageNext(false);setSearchNext(false);p.value=answer;resizeComposer();
+   $('compose').requestSubmit();
+  };
+  group.append(b);
+ }
+ el.append(group);
+}
+function renderAnswer(el,text,m=null){const {body,sources,images}=splitWebSources(text);const choice=m&&m.id===messages.at(-1)?.id?extractFollowupChoices(body):null;
  if(images.length){const gallery=document.createElement('div');gallery.className='web-gallery';const track=document.createElement('div');track.className='web-image-track';const label=document.createElement('small');label.textContent='Related web images · Tavily';let remaining=images.length;for(const s of images){const link=document.createElement('a');link.href=s.url;link.target='_blank';link.rel='noopener noreferrer';const img=document.createElement('img');img.alt=s.description||'Related search image';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>{link.remove();if(--remaining===0){track.remove();label.textContent='Related images could not load from their websites.'}},{once:true});link.append(img);track.append(link);img.src=s.url}gallery.append(track,label);el.append(gallery)}
  const lines=body.split('\n');let code=null;const cells=l=>l.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(s=>s.trim());
- for(let i=0;i<lines.length;i++){const line=lines[i];if(/^\s*\x60{3}/.test(line)){if(code){el.append(code);code=null}else{code=document.createElement('pre');code.className='answer-code'}continue}if(code){code.textContent+=line+'\n';continue}
+ for(let i=0;i<lines.length;i++){if(choice&&i===choice.start){renderFollowupChoices(el,choice,m);i=choice.end;continue}const line=lines[i];if(/^\s*\x60{3}/.test(line)){if(code){el.append(code);code=null}else{code=document.createElement('pre');code.className='answer-code'}continue}if(code){code.textContent+=line+'\n';continue}
  if(line.includes('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])&&cells(lines[i+1]).every(c=>/^:?-{3,}:?$/.test(c))&&cells(line).length===cells(lines[i+1]).length&&cells(line).length>1){const wrap=document.createElement('div');wrap.className='answer-table-wrap';const t=document.createElement('table');const head=document.createElement('thead'),hr=document.createElement('tr');for(const val of cells(line)){const th=document.createElement('th');th.scope='col';answerInline(th,val,sources);hr.append(th)}head.append(hr);t.append(head);const count=cells(line).length,tb=document.createElement('tbody');i+=2;while(i<lines.length&&lines[i].includes('|')&&cells(lines[i]).length===count){const tr=document.createElement('tr');for(const val of cells(lines[i])){const td=document.createElement('td');answerInline(td,val,sources);tr.append(td)}tb.append(tr);i++}i--;t.append(tb);wrap.append(t);el.append(wrap);continue}
  if(/^\s*(\*\*\*+|---+)\s*$/.test(line)){el.append(document.createElement('hr'));continue}const direct=navigationSource(line,sources);if(direct){el.append(sourceCard(direct));continue}const p=document.createElement('div');const clean=line.replace(/^#{1,6}\s+/,'').replace(/^[-*]\s+/,'• ');if(/^#{1,6}\s+/.test(line))p.className='answer-heading';answerInline(p,clean,sources);el.append(p)}if(code)el.append(code);
  renderSourceSummary(el,sources);}
