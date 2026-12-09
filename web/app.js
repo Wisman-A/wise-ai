@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.26';
+const APP_VERSION='0.8.27';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -136,7 +136,7 @@ $('wiseActionAccept').onclick=()=>finishWiseDialog($('wiseActionInput').hidden?t
 $('wiseActionDialog').addEventListener('cancel',e=>{e.preventDefault();finishWiseDialog(null)});
 $('wiseActionInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('wiseActionAccept').click()}});
 
-function clearSession(message='',initial=false){closeProjectBuilder(true);closeDeveloper(true);setAgentMode(false);pendingEdit=null;closeImageViewer();setImageNext(false);chatImageCache.clear();if(wiseDialogResolve)finishWiseDialog(null);webConsentOnce=false;if($('webConsentDialog').open)$('webConsentDialog').close();openrouterEnabled=false;routerOnce=false;geminiTextEnabled=false;if($('routerDialog').open)$('routerDialog').close();clearMedia();closeManage();showArchivedChats=false;showArchivedProjects=false;closeBlueprint();searchEnabled=false;setSearchNext(false);memoryRows=[];memoryOn=false;memoryBusy=false;$('memoryInput').value='';if($('memoryDialog').open)$('memoryDialog').close();clearTimeout(bootRetryTimer);bootMode=initial;if(!initial)$('wiseSplash').hidden=true;endVoiceCall();homeView=null;dotView=null;lastChatPage='home';toolSearchReset();$('toolNotice').hidden=true;closeResponseOptions();voiceConversation=false;$('voiceMode').setAttribute('aria-pressed','false');feedback.clear();stopSpeaking();closeImages();replyLanguages.clear();aiEnabled=false;stopDictation();setPage('home');generation++;session=null;clearTimeout(expiryTimer);projects=[];chats=[];messages=[];active=null;project=null;busy=false;$('sidebar').hidden=true;document.querySelector('main').hidden=true;$('ownerGate').hidden=initial;$('prompt').value='';$('search').value='';$('loginPassword').value='';$('messages').replaceChildren();$('history').replaceChildren();$('projects').replaceChildren();$('loginError').textContent=message;sidebar(false)}
+function clearSession(message='',initial=false){closeHosting(true);closeProjectBuilder(true);closeDeveloper(true);setAgentMode(false);pendingEdit=null;closeImageViewer();setImageNext(false);chatImageCache.clear();if(wiseDialogResolve)finishWiseDialog(null);webConsentOnce=false;if($('webConsentDialog').open)$('webConsentDialog').close();openrouterEnabled=false;routerOnce=false;geminiTextEnabled=false;if($('routerDialog').open)$('routerDialog').close();clearMedia();closeManage();showArchivedChats=false;showArchivedProjects=false;closeBlueprint();searchEnabled=false;setSearchNext(false);memoryRows=[];memoryOn=false;memoryBusy=false;$('memoryInput').value='';if($('memoryDialog').open)$('memoryDialog').close();clearTimeout(bootRetryTimer);bootMode=initial;if(!initial)$('wiseSplash').hidden=true;endVoiceCall();homeView=null;dotView=null;lastChatPage='home';toolSearchReset();$('toolNotice').hidden=true;closeResponseOptions();voiceConversation=false;$('voiceMode').setAttribute('aria-pressed','false');feedback.clear();stopSpeaking();closeImages();replyLanguages.clear();aiEnabled=false;stopDictation();setPage('home');generation++;session=null;clearTimeout(expiryTimer);projects=[];chats=[];messages=[];active=null;project=null;busy=false;$('sidebar').hidden=true;document.querySelector('main').hidden=true;$('ownerGate').hidden=initial;$('prompt').value='';$('search').value='';$('loginPassword').value='';$('messages').replaceChildren();$('history').replaceChildren();$('projects').replaceChildren();$('loginError').textContent=message;sidebar(false)}
 const mobile=matchMedia('(max-width:700px)');
 function sidebar(open){open=Boolean(session&&open&&mobile.matches);document.body.classList.toggle('open',open);if(open)showSide('home');$('shade').hidden=!open;$('menu').setAttribute('aria-expanded',String(open));$('sidebar').inert=mobile.matches&&!open;document.querySelector('main').inert=open}
 mobile.addEventListener('change',()=>sidebar(false));
@@ -360,7 +360,7 @@ async function submitMedia(question){
  }finally{$('thinking').hidden=true}});
 }
 
-const modules=[['WISE Agent','chat'],['Images','image'],['Videos','video'],['Developer Workspace','code'],['Project Builder','folder'],['Deep Research','globe'],['Game Studio','game'],['Cyber Lab','shield'],['WISE Connect','link'],['Social Manager','share'],['WISE Academy','book'],['Connected Apps','apps']];for(const [n,i] of modules)$('modules').append(button(n,()=>{sidebar(false);if(n==='Images'){openImages();return}if(n==='Developer Workspace'){openDeveloper();return}if(n==='Project Builder'){openProjectBuilder();return}if(n==='WISE Agent'){openWiseAgent();return}if(n==='Deep Research'){openDeepResearch();return}status(n+' · Not connected yet')},i));
+const modules=[['WISE Agent','chat'],['Images','image'],['Videos','video'],['Developer Workspace','code'],['Project Builder','folder'],['WISE Hosting','globe'],['Deep Research','globe'],['Game Studio','game'],['Cyber Lab','shield'],['WISE Connect','link'],['Social Manager','share'],['WISE Academy','book'],['Connected Apps','apps']];for(const [n,i] of modules)$('modules').append(button(n,()=>{sidebar(false);if(n==='Images'){openImages();return}if(n==='Developer Workspace'){openDeveloper();return}if(n==='Project Builder'){openProjectBuilder();return}if(n==='WISE Hosting'){openHosting();return}if(n==='WISE Agent'){openWiseAgent();return}if(n==='Deep Research'){openDeepResearch();return}status(n+' · Not connected yet')},i));
 try{const theme=localStorage.getItem('wise-ui-theme');if(theme==='light'||theme==='dark'){document.documentElement.dataset.theme=theme;setThemeIcon(theme)}}catch{}
 function resizeComposer(){const t=$('prompt');t.style.height='35px';t.style.height=Math.min(128,Math.max(35,t.scrollHeight))+'px'}$('prompt').addEventListener('input',resizeComposer);$('compose').addEventListener('submit',()=>setTimeout(resizeComposer,0));
 function setThemeIcon(theme){document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='light'?'#ffffff':'#000000');const label=document.createElement('span');label.textContent='Appearance · '+(theme==='light'?'Light':'Dark');$('theme').replaceChildren(iconMarkup(theme==='light'?'moon':'sun'),label)}
@@ -666,6 +666,7 @@ function renderLiveArtifact(el,m,a){
  const preview=btn('Run preview',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=liveArtifactDocument(a,running);frame.hidden=false;code.hidden=true;preview.textContent=running?'Stop preview':'Run preview'});
  btn('Code',()=>{code.hidden=!code.hidden});
  btn('Edit',()=>{if(!session||busy||messages.filter(x=>x.role==='assistant').filter(x=>readLiveArtifact(x.content)).at(-1)?.id!==m.id){status('Open the latest website in this chat to edit it.');return}const p=$('prompt');p.value='/website-edit ';resizeComposer();p.focus();status('Describe your website changes.')});
+ btn('Publish',()=>openHosting(m));
  btn('Export HTML',()=>{status('Exported source may run outside preview restrictions. Review before opening or hosting.');const url=URL.createObjectURL(new Blob([a.html],{type:'text/html;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='wise-website.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  card.append(title,note,controls,frame,code);el.append(card);
 }
@@ -715,7 +716,7 @@ function loadView(view){setAgentMode(false);pendingEdit=null;clearMedia();active
 function switchWorkspace(page,fresh=false){if(!session||busy)return;setSearchNext(false);setImageNext(false);const current=document.body.dataset.page||'home';sidebar(false);if(page===current&&!fresh)return;rememberCurrent();endVoiceCall();stopDictation();stopSpeaking();voiceConversation=false;$('voiceMode').setAttribute('aria-pressed','false');if(page==='more'){setPage('more');render();return}if(page==='home'){loadView(fresh?null:homeView);if(fresh)homeView=null;setPage('home');lastChatPage='home';render();if(fresh)$('prompt').focus();return}const existing=chats.find(isDotChat);if(dotView){loadView(dotView);setPage('dot');lastChatPage='dot';render();return}if(!existing){loadView(null);setPage('dot');lastChatPage='dot';render();return}run(async g=>{const rows=await table('wise_messages','select=id,role,content,model,created_at&chat_id=eq.'+encodeURIComponent(existing.id)+'&order=created_at.desc&limit=500');if(g!==generation)return;loadView({active:existing.id,messages:rows.reverse(),project:null});setPage('dot');lastChatPage='dot';render()})}
 $('dotCall').onclick=()=>{$('voiceMode').click()};$('moreSettings').onclick=()=>{if(mobile.matches)sidebar(true);showSide('settings')};
 for(const b of document.querySelectorAll('[data-dot-prompt]'))b.onclick=()=>{if(!busy){$('prompt').value=b.dataset.dotPrompt;resizeComposer();$('prompt').focus()}};
-const TOOL_CARDS=[['WISE Agent','chat','#80a8ee','Plan and execute bounded tasks in chat'],['Projects','folder','#60c8f7','Open project workspace'],['Images','image','#eab75a','Generate illustrations'],['Videos','video','#ac92f9','Not connected yet'],['Scheduled','clock','#b48cf5','Background tasks not connected'],['Developer Workspace','code','#78a5ff','Edit, review and generate source files'],['Project Builder','folder','#78a5ff','Build and update multi-file starter projects'],['Connected Apps','apps','#60d2c0','Not connected yet'],['Deep Research','globe','#72b4ed','Two bounded public searches · up to 2 credits'],['Game Studio','game','#e3a166','Not connected yet'],['Cyber Lab','shield','#75c9a2','Not connected yet'],['WISE Connect','link','#7cb0e5','Not connected yet'],['Social Manager','share','#ee9bba','Not connected yet'],['WISE Academy','book','#e7c874','Not connected yet'],['Customize','user','#b89af3','Appearance and voice settings']];
+const TOOL_CARDS=[['WISE Agent','chat','#80a8ee','Plan and execute bounded tasks in chat'],['Projects','folder','#60c8f7','Open project workspace'],['Images','image','#eab75a','Generate illustrations'],['Videos','video','#ac92f9','Not connected yet'],['Scheduled','clock','#b48cf5','Background tasks not connected'],['Developer Workspace','code','#78a5ff','Edit, review and generate source files'],['Project Builder','folder','#78a5ff','Build and update multi-file starter projects'],['WISE Hosting','globe','#72b4ed','Publish and manage frontend website links'],['Connected Apps','apps','#60d2c0','Not connected yet'],['Deep Research','globe','#72b4ed','Two bounded public searches · up to 2 credits'],['Game Studio','game','#e3a166','Not connected yet'],['Cyber Lab','shield','#75c9a2','Not connected yet'],['WISE Connect','link','#7cb0e5','Not connected yet'],['Social Manager','share','#ee9bba','Not connected yet'],['WISE Academy','book','#e7c874','Not connected yet'],['Customize','user','#b89af3','Appearance and voice settings']];
 let devEpoch=0,devBusy=false,devDirty=false,devProposal=null,devUndo=null;
 function toolSearchReset(){$('toolSearch').value='';renderTools()}
 const DEV_EXT={js:'javascript',mjs:'javascript',ts:'typescript',py:'python',html:'html',htm:'html',css:'css',sql:'sql',json:'json',mq5:'mql5',mqh:'mql5',md:'markdown',txt:'text'};
@@ -832,9 +833,81 @@ function pbZip(files){
  return new Blob([...chunks,...directory,end],{type:'application/zip'});
 }
 $('pbExport').onclick=()=>{if(!session)return;try{const url=URL.createObjectURL(pbZip(pbFiles)),link=document.createElement('a');link.href=url;link.download=pbName()+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);pbStatus('ZIP download requested.')}catch(e){pbStatus(e.message||'Export failed.')}};
+let hostingEpoch=0,hostingBusy=false,hostingTarget=null,hostingReady=false,hostingOriginValue=null;
+function hostingStatus(t){$('hostingStatus').textContent=t}
+function hostingControls(){
+ $('hostingPublish').disabled=hostingBusy||!hostingReady||!hostingTarget||!$('hostingConfirm').checked;
+ $('hostingRefresh').disabled=hostingBusy;$('hostingConfirm').disabled=hostingBusy||!hostingReady||!hostingTarget;
+ for(const b of $('hostingList').querySelectorAll('button'))b.disabled=hostingBusy;
+}
+function closeHosting(force=false){
+ if(hostingBusy&&!force){hostingStatus('Hosting request active.');return}
+ hostingEpoch++;hostingBusy=false;hostingTarget=null;hostingReady=false;hostingOriginValue=null;$('hostingConfirm').checked=false;$('hostingList').replaceChildren();$('hostingTarget').textContent='';$('hostingStatus').textContent='';$('hostingSource').textContent='';
+ if($('hostingDialog').open)$('hostingDialog').close();
+}
+function hostingLink(id){
+ if(!hostingOriginValue||typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))return null;
+ try{const u=new URL(hostingOriginValue);return u.protocol==='https:'&&u.origin!==location.origin&&u.origin===hostingOriginValue?u.origin+'/s/'+id+'/':null}catch{return null}
+}
+function renderHostedSites(data){
+ const root=$('hostingList');root.replaceChildren();
+ for(const site of (Array.isArray(data.sites)?data.sites:[]).slice(0,100)){
+  const url=hostingLink(site.id);if(!url)continue;
+  const row=document.createElement('div');row.className='hosting-row';
+  const name=document.createElement('strong');name.textContent=String(site.title||'Website').slice(0,120);
+  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=url;
+  const actions=document.createElement('div');actions.className='hosting-actions';
+  const copy=document.createElement('button');copy.type='button';copy.textContent='Copy link';copy.onclick=()=>copyText(url);
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Unpublish';remove.onclick=()=>removeHostedSite(site.id);
+  actions.append(copy,remove);row.append(name,link,actions);root.append(row);
+ }
+ if(!root.childElementCount){const p=document.createElement('p');p.textContent='No published websites found.';root.append(p)}
+ if(data.partial){const p=document.createElement('p');p.textContent='Only the first page of sites is shown.';root.append(p)}
+}
+async function refreshHosting(){
+ if(!session||hostingBusy)return;
+ const g=generation,epoch=hostingEpoch;hostingBusy=true;hostingControls();hostingStatus('Checking hosting connection…');
+ try{
+  const info=await aiAPI('hosting-status',{},20000);if(g!==generation||epoch!==hostingEpoch)return;
+  hostingReady=info.ready===true;hostingOriginValue=hostingReady?info.origin:null;
+  if(!hostingReady){$('hostingList').replaceChildren();hostingStatus('Hosting not connected. The owner must configure the separate Cloudflare Worker, shared KV and free-plan confirmation.');return}
+  const list=await aiAPI('hosting-list',{},20000);if(g!==generation||epoch!==hostingEpoch)return;
+  renderHostedSites(list);hostingStatus('Hosting configured · '+hostingOriginValue+'. Public availability has not been independently checked.');
+ }catch(e){if(g===generation&&epoch===hostingEpoch){hostingReady=false;hostingStatus(e.message||'Hosting unavailable.')}}
+ finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls()}}
+}
+function openHosting(m=null){
+ if(!session||busy||hostingBusy)return;sidebar(false);
+ const artifact=m&&readLiveArtifact(m.content);hostingTarget=artifact&&m.id?{id:m.id,title:artifact.title}:null;
+ $('hostingTarget').textContent=hostingTarget?'Publish: '+hostingTarget.title:'Manage published websites';
+ $('hostingSource').textContent=artifact?.html||'';$('hostingSourceReview').hidden=!artifact;$('hostingSourceReview').open=false;
+ $('hostingConfirm').checked=false;$('hostingConfirmWrap').hidden=!hostingTarget;$('hostingPublish').hidden=!hostingTarget;
+ hostingEpoch++;hostingReady=false;hostingOriginValue=null;if(!$('hostingDialog').open)$('hostingDialog').showModal();hostingControls();void refreshHosting();
+}
+$('hostingClose').onclick=()=>closeHosting();
+$('hostingDialog').addEventListener('cancel',e=>{e.preventDefault();closeHosting()});
+$('hostingRefresh').onclick=()=>refreshHosting();
+$('hostingConfirm').onchange=hostingControls;
+$('hostingPublish').onclick=async()=>{
+ if(!session||hostingBusy||!hostingReady||!hostingTarget||!$('hostingConfirm').checked)return;
+ const g=generation,epoch=hostingEpoch,id=hostingTarget.id;hostingBusy=true;hostingControls();hostingStatus('Publishing approved website…');
+ let success=false;
+ try{const result=await aiAPI('hosting-publish',{id,confirm:true},30000);if(g!==generation||epoch!==hostingEpoch)return;const url=hostingLink(id);if(!result.ok||!url||result.url!==url)throw Error('Unexpected hosting response');success=true;$('hostingConfirm').checked=false;hostingStatus('Website saved to hosting storage. Public link may take time to become available.');}
+ catch(e){if(g===generation&&epoch===hostingEpoch)hostingStatus(e.message||'Publish failed.')}
+ finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls();if(success)void refreshHosting()}}
+};
+async function removeHostedSite(id){
+ if(!session||hostingBusy||!hostingReady)return;
+ const g=generation,epoch=hostingEpoch;if(!await wiseConfirm('Unpublish this public website? Removal may take time and cannot recall downloaded copies.'))return;
+ if(g!==generation||epoch!==hostingEpoch||!session||hostingBusy)return;
+ hostingBusy=true;hostingControls();hostingStatus('Removing public website…');let success=false;
+ try{const result=await aiAPI('hosting-unpublish',{id,confirm:true},30000);if(g!==generation||epoch!==hostingEpoch)return;if(!result.ok)throw Error('Unpublish failed');success=true;hostingStatus('Removal requested. Cached copies may remain briefly.')}
+ catch(e){if(g===generation&&epoch===hostingEpoch)hostingStatus(e.message||'Unpublish failed.')}
+ finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls();if(success)void refreshHosting()}}
+}
 function openDeepResearch(){if(!session||busy)return;if(!searchEnabled){status('Deep Research needs the Tavily Free plan key.');return}if(document.body.dataset.page!=='home')switchWorkspace('home');const p=$('prompt');if(!p.value.trim())p.value='/research ';else if(!deepResearchIntent(p.value))p.value='/research '+p.value;resizeComposer();p.focus();status('Deep Research · up to 2 basic search credits')}
 function openWiseAgent(){if(!session||busy)return;if(document.body.dataset.page!=='home')switchWorkspace('home');setImageNext(false);setSearchNext(false);setAgentMode(true);const p=$('prompt');p.value=p.value.replace(/^\/agent(?:-web)?(?:\s+|$)/i,'');resizeComposer();p.focus();status('WISE Agent · Ready. Tap the globe for optional web research.');}
-function openTool(name){if(name==='Project Builder'){openProjectBuilder();return}if(name==='Developer Workspace'){openDeveloper();return}if(name==='WISE Agent'){openWiseAgent();return}if(name==='Deep Research'){openDeepResearch();return}if(name==='Images'){openImages();return}if(name==='Customize'){if(mobile.matches)sidebar(true);showSide('settings');return}if(name==='Projects'){if(mobile.matches)sidebar(true);showSide('more');$('projects').scrollIntoView({block:'nearest'});return}const item=TOOL_CARDS.find(x=>x[0]===name);$('toolNotice').textContent=name+' · '+(item?.[3]||'Not connected yet');$('toolNotice').hidden=false}
+function openTool(name){if(name==='WISE Hosting'){openHosting();return}if(name==='Project Builder'){openProjectBuilder();return}if(name==='Developer Workspace'){openDeveloper();return}if(name==='WISE Agent'){openWiseAgent();return}if(name==='Deep Research'){openDeepResearch();return}if(name==='Images'){openImages();return}if(name==='Customize'){if(mobile.matches)sidebar(true);showSide('settings');return}if(name==='Projects'){if(mobile.matches)sidebar(true);showSide('more');$('projects').scrollIntoView({block:'nearest'});return}const item=TOOL_CARDS.find(x=>x[0]===name);$('toolNotice').textContent=name+' · '+(item?.[3]||'Not connected yet');$('toolNotice').hidden=false}
 function renderTools(){const q=$('toolSearch').value.trim().toLowerCase();const items=TOOL_CARDS.filter(x=>x[0].toLowerCase().includes(q));$('toolGrid').replaceChildren(...items.map(([name,icon,color,description])=>{const b=document.createElement('button');b.className='tool-card';b.onclick=()=>openTool(name);const label=document.createElement('strong');label.textContent=name;const mark=document.createElement('span');mark.className='tool-mark';mark.style.setProperty('--tool-color',color);mark.append(iconMarkup(icon));b.append(label,mark);b.title=description;return b}));$('toolEmpty').hidden=items.length!==0}
 $('toolSearch').oninput=()=>{$('toolNotice').hidden=true;renderTools()};
 renderTools();
@@ -847,7 +920,7 @@ $('navDot').onclick=()=>switchWorkspace('dot');
 $('navMore').onclick=()=>switchWorkspace('more');
 $('mic').onclick=async()=>{if(recognition){stopDictation();return}if(!session)return;const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){status('Voice dictation is not supported in this browser. Use your keyboard microphone.');return}if(!voiceConversation&&!await wiseConfirm('Start voice dictation? Your browser may send audio to its speech recognition service.'))return;const r=new Speech();recognition=r;dictationBase=$('prompt').value;dictationGeneration=generation;r.lang='sw-TZ';r.interimResults=true;r.continuous=false;r.onresult=e=>{if(recognition!==r||generation!==dictationGeneration||!session)return;const spoken=Array.from(e.results).map(x=>x[0].transcript).join(' ');$('prompt').value=(dictationBase?dictationBase+' ':'')+spoken;resizeComposer()};r.onerror=e=>{if(recognition!==r)return;stopDictation();status('Voice dictation unavailable: '+e.error)};r.onend=()=>{if(recognition===r){recognition=null;$('mic').setAttribute('aria-pressed','false');if(voiceConversation&&session&&generation===dictationGeneration&&$('prompt').value.trim()!==dictationBase.trim()&&$('prompt').value.trim())$('compose').requestSubmit()}};try{r.start();$('mic').setAttribute('aria-pressed','true')}catch{stopDictation();status('Microphone could not start.')}};
 setThemeIcon(document.documentElement.dataset.theme||'dark');
-function safeUpdate(){if($('projectBuilderDialog').open||pbDirty||pbBusy||$('developerDialog').open||devDirty||devBusy||agentMode||!$('attachmentMenu').hidden||$('chatImageViewer').open||pendingEdit?.result||pendingMedia||bootMode||$('voiceCall').open||$('memoryDialog').open||$('blueprintDialog').open||$('manageDialog').open)return false;return document.body.dataset.page==='home'&&!$('responseMenu').open&&!$('imageStudio').open&&!speaking&&!recognition&&!busy&&!restoring&&!refreshJob&&document.visibilityState==='visible'&&!$('prompt').value.trim()&&!$('loginPassword').value&&!document.body.classList.contains('open')&&(!document.activeElement?.matches('input,textarea,select')||document.activeElement.id==='prompt')}
+function safeUpdate(){if($('hostingDialog').open||hostingBusy||$('projectBuilderDialog').open||pbDirty||pbBusy||$('developerDialog').open||devDirty||devBusy||agentMode||!$('attachmentMenu').hidden||$('chatImageViewer').open||pendingEdit?.result||pendingMedia||bootMode||$('voiceCall').open||$('memoryDialog').open||$('blueprintDialog').open||$('manageDialog').open)return false;return document.body.dataset.page==='home'&&!$('responseMenu').open&&!$('imageStudio').open&&!speaking&&!recognition&&!busy&&!restoring&&!refreshJob&&document.visibilityState==='visible'&&!$('prompt').value.trim()&&!$('loginPassword').value&&!document.body.classList.contains('open')&&(!document.activeElement?.matches('input,textarea,select')||document.activeElement.id==='prompt')}
 async function checkUpdate(){if(updateChecking||document.visibilityState!=='visible')return;updateChecking=true;try{const r=await fetch('/version.json?check='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)return;const data=await r.json();updatePending=typeof data.version==='string'&&data.version!==APP_VERSION;if(!updatePending||!safeUpdate())return;const key='wise-reload-'+data.version;try{if(sessionStorage.getItem(key))return;if(session)sessionStorage.setItem('wise-view',JSON.stringify({owner:userId(),active,project}));sessionStorage.setItem(key,'1')}catch{return}const next=new URL(location.href);next.searchParams.set('v',data.version);location.replace(next.href)}catch{}finally{updateChecking=false}}
 function resume(){updateGreetings();if(document.visibilityState!=='visible')return;if(bootMode){if(!busy)restoreSession()}else if(session){renewSession().catch(()=>{});}checkUpdate()}
 document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);setInterval(checkUpdate,30000);window.addEventListener('focus',resume);
