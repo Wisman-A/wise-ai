@@ -592,6 +592,24 @@ async function loadWiseMemory(user,headers,chatId,query,intent){
  }
  return state;
 }
+function visualChoiceQueries(value){
+ if(!Array.isArray(value)||value.length<2||value.length>6)throw Error('Invalid visual choices');
+ return value.map(q=>{if(typeof q!=='string'||!q.trim()||q.length>160||/[@<>]|https?:|(?:\d[\s.-]*){7,}|\b(password|passcode|api.?key|token|secret|private|nywila|nenosiri|my address|my account|my child|my photo|picha yangu|mtoto wangu|anwani yangu|akaunti yangu)\b/i.test(q))throw Error('Use public visual examples only');return q.trim()});
+}
+async function visualChoiceImages(env,queries){
+ const sets=await Promise.all(queries.map(async q=>{
+  try{
+   const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:q,search_depth:'basic',auto_parameters:false,max_results:3,include_answer:false,include_raw_content:false,include_images:true,include_image_descriptions:true,safe_search:true}),signal:AbortSignal.timeout(10000)});
+   if(!r.ok)return [];
+   const d=await r.json(),items=[...(Array.isArray(d.images)?d.images:[]),...(Array.isArray(d.results)?d.results.slice(0,3).flatMap(x=>Array.isArray(x.images)?x.images:[]):[])],out=[],seen=new Set();
+   for(const item of items){const url=safeSourceFavicon(typeof item==='string'?item:item?.url);if(!url||seen.has(url))continue;seen.add(url);out.push({url,description:typeof item?.description==='string'?item.description.slice(0,180):''});if(out.length===4)break}
+   return out;
+  }catch{return []}
+ }));
+ // Prefer a different image host for each option when available; never reuse a photo.
+ const hosts=new Set(),used=new Set();
+ return sets.map(list=>{const candidates=list.filter(x=>!used.has(x.url)),image=candidates.find(x=>!hosts.has(new URL(x.url).hostname))||candidates[0];if(!image)return null;used.add(image.url);hosts.add(new URL(image.url).hostname);return image});
+}
 async function aiRoute(req,env,url){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
@@ -601,6 +619,13 @@ async function aiRoute(req,env,url){
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
  const enabled=env.WISE_FREE_PLAN_CONFIRMED==='true'&&!!env.AI;
  if(url.pathname==='/api/ai/status')return response({enabled,model:enabled?'WISE Auto':null,engines:enabled?Object.values(ENGINES).map(x=>x.label):[],openrouterEnabled:enabled&&!!env.OPENROUTER_API_KEY,geminiTextEnabled:enabled&&geminiTextAvailable(env),searchEnabled:enabled&&env.WISE_SEARCH_FREE_CONFIRMED==='true'&&!!env.TAVILY_API_KEY});
+ if(url.pathname==='/api/ai/choice-images'){
+  if(!enabled||env.WISE_SEARCH_FREE_CONFIRMED!=='true'||!env.TAVILY_API_KEY)return response({error:'Web image search is not enabled.'},503);
+  if(Number(req.headers.get('Content-Length')||0)>4000)return response({error:'Invalid visual choices'},413);
+  const raw=await req.text();if(raw.length>4000)return response({error:'Invalid visual choices'},413);
+  let queries;try{const data=JSON.parse(raw);if(data.confirm!==true)throw Error('Approve public image search first');queries=visualChoiceQueries(data.options)}catch(e){return response({error:e.message||'Invalid visual choices'},400)}
+  return response({images:await visualChoiceImages(env,queries)});
+ }
  if(!['/api/ai/chat','/api/ai/image','/api/ai/image-edit','/api/ai/speech','/api/ai/analyze','/api/ai/developer','/api/ai/project-builder'].includes(url.pathname))return response({error:'Not found'},404);
  if(!enabled)return response({error:'AI is paused until the Free plan is confirmed.'},503);
  if(url.pathname==='/api/ai/image-edit'){
