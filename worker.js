@@ -482,6 +482,7 @@ function hostingOrigin(env,appOrigin){
  if(env.WISE_HOSTING_FREE_CONFIRMED!=='true'||!env.WISE_HOSTING_KV||typeof env.WISE_HOSTING_ORIGIN!=='string')return null;
  try{const u=new URL(env.WISE_HOSTING_ORIGIN);if(u.protocol!=='https:'||u.origin===appOrigin||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||!/\.[a-z]{2,}$/i.test(u.hostname))return null;return u.origin}catch{return null}
 }
+async function hostingDigest(value){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}
 function hostingId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)}
 async function hostingAction(req,env,url,user,headers){
  const origin=hostingOrigin(env,url.origin),action=url.pathname.slice('/api/ai/hosting-'.length);
@@ -509,6 +510,7 @@ async function hostingAction(req,env,url,user,headers){
  if(!r.ok)return response({error:'Could not load your website.'},503);
  const rows=await r.json(),a=parseLiveArtifact(rows?.[0]?.content);
  if(!a)return response({error:'Website artifact not found.'},404);
+ if(typeof data.digest!=='string'||! /^[0-9a-f]{64}$/.test(data.digest)||data.digest!==await hostingDigest(rows[0].content))return response({error:'Website changed since review. Reopen the latest artifact and approve again.'},409);
  if(!old){
   const page=await kv.list({prefix:'site:',limit:100});
   if(!page.list_complete||page.keys.filter(k=>k.metadata?.owner===user.id).length>=20)return response({error:'Hosting limit reached. Unpublish an older website first.'},409);
