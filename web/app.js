@@ -1094,7 +1094,7 @@ function marketPrompt(text){
  if(!/^(?:(?:naomba|please)\s+)?(?:chambua|fanya analysis ya|analysis ya|analyze|analyse)\s+/i.test(q))return null;
  const m=q.match(/^(?:(?:naomba|please)\s+)?(?:chambua|fanya analysis ya|analysis ya|analyze|analyse)\s+([A-Z0-9]{2,12}(?:\/?[A-Z0-9]{2,12})?)(?:\s+(?:kwenye\s+|timeframe\s+)?(M1|M5|M15|M30|H1|H4|D1|1m|5m|15m|30m|1h|4h|1d))?[?.!]?$/i);if(!m)return null;
  const symbol=m[1].toUpperCase().replace('/',''),tf=({M1:'1m',M5:'5m',M15:'15m',M30:'30m',H1:'1h',H4:'4h',D1:'1d'})[(m[2]||'').toUpperCase()]||m[2]?.toLowerCase()||'15m';
- if(/^(?:BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|SUI|TRX|DOT|LTC|PEPE)(?:USDT|USDC|BTC|ETH)?$/.test(symbol))return '/market binance '+(/(?:USDT|USDC)$/.test(symbol)||symbol.length>6?symbol:symbol+'USDT')+' '+tf;
+ if(/^(?:BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|SUI|TRX|DOT|LTC|PEPE)(?:USDT|USDC)?$/.test(symbol))return '/market binance '+(/(?:USDT|USDC)$/.test(symbol)?symbol:symbol+'USDT')+' '+tf;
  if(/^(?:EUR|GBP|USD|JPY|CHF|AUD|CAD|NZD)(?:EUR|GBP|USD|JPY|CHF|AUD|CAD|NZD)$/.test(symbol)&&!m[2])return '/market frankfurter '+symbol;
  return null;
 }
