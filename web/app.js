@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.29';
+const APP_VERSION='0.8.30';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -203,7 +203,7 @@ function memoryRender(){ $('memoryToggle').checked=memoryOn;$('memoryToggle').di
 async function memoryTask(fn){if(!session||memoryBusy)return;const g=generation;memoryBusy=true;memoryRender();$('memoryStatus').textContent='';try{await fn(g);if(g!==generation)return;const [prefs,rows]=await Promise.all([table('wise_preferences','select=memory_enabled&user_id=eq.'+encodeURIComponent(userId())+'&limit=1'),table('wise_memory','select=id,content,created_at&user_id=eq.'+encodeURIComponent(userId())+'&order=created_at.desc&limit=100')]);if(g!==generation)return;memoryOn=prefs[0]?.memory_enabled===true;memoryRows=rows;$('memoryStatus').textContent='Saved memories are private. Up to 100 recent entries are shown.'}catch(e){if(g===generation)$('memoryStatus').textContent=e.message||'Memory service unavailable'}finally{if(g===generation){memoryBusy=false;memoryRender()}}}
 async function editMemory(m){const value=await wisePrompt('Edit memory',m.content);if(value===null||!value.trim()||value.trim().length>1000)return;memoryTask(()=>table('wise_memory','id=eq.'+encodeURIComponent(m.id)+'&user_id=eq.'+encodeURIComponent(userId()),{method:'PATCH',body:{content:value.trim()}}))}
 async function deleteMemory(m){if(!await wiseConfirm('Delete this saved memory?'))return;memoryTask(()=>table('wise_memory','id=eq.'+encodeURIComponent(m.id)+'&user_id=eq.'+encodeURIComponent(userId()),{method:'DELETE'}))}
-$('memoryToggle').onchange=async()=>{const enabled=$('memoryToggle').checked;if(enabled&&!await wiseConfirm('Enable memory recall? Relevant saved memories and, on explicit recall requests, related recent messages may be sent to the existing AI model. Never save secrets.')){memoryRender();return}memoryTask(()=>table('wise_preferences','on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:userId(),memory_enabled:enabled}}))};
+$('memoryToggle').onchange=async()=>{const enabled=$('memoryToggle').checked;if(enabled&&!await wiseConfirm('Enable Smart Memory? Relevant saved memories and, on explicit recall requests, related recent messages may be used by the existing AI model. Say “Kumbuka kwamba…” to save a non-secret fact. Never save secrets.')){memoryRender();return}memoryTask(()=>table('wise_preferences','on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:userId(),memory_enabled:enabled}}))};
 $('memoryAdd').onclick=()=>{const content=$('memoryInput').value.trim();if(!content||content.length>1000)return;memoryTask(async()=>{await table('wise_memory','',{method:'POST',body:{user_id:userId(),content}});$('memoryInput').value=''})};
 function closeBlueprint(){blueprintEpoch++;const dialog=$('blueprintDialog');if(dialog.open)dialog.close();$('blueprintContent').replaceChildren();$('blueprintStatus').textContent=''}
 $('blueprintClose').onclick=closeBlueprint;
