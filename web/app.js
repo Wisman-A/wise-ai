@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.31';
+const APP_VERSION='0.8.32';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -750,20 +750,23 @@ function renderLiveArtifact(el,m,a){
  card.append(title,note,controls,frame,code);el.append(card);
 }
 function extractFollowupChoices(body){
- // Only render a short trailing list that is clearly an invitation to choose, not ordinary answer lists.
+ // A clarification must explicitly invite a choice. Never convert ordinary informational lists.
  const lines=String(body).split('\n'),nonempty=lines.map((l,i)=>({l:l.trim(),i})).filter(x=>x.l);
  if(nonempty.length<3||nonempty.some(x=>/^\x60{3}|^\[WISE_/.test(x.l)))return null;
- const cue=/^(?:\*\*)?(?:piga mwelekeo|chagua(?:\s+(?:moja|mojawapo|unachotaka|unachopendelea|jibu|kipengele|mwelekeo|hapa))?|niambie (?:unachotaka|unachopendelea|uchaguo wako)|choose(?:\s+(?:one|an option|your preferred option))?|pick(?:\s+(?:one|an option))?|select(?:\s+(?:one|an option))?|which (?:one|option) (?:do you prefer|would you like)|let me know which(?: one)?)(?:\*\*)?[.!?:\s]*$/i;
- let end=nonempty.length-1,tail=nonempty[end];const hasCue=cue.test(tail.l);if(hasCue)end--;
- const bullet=/^(?:[-*•]\s+|\d{1,2}[.)]\s+)(.+)$/;
- let start=end;while(start>=0&&bullet.test(nonempty[start].l))start--;start++;
+ const plain=t=>t.replace(/\*\*|__/g,'').trim();
+ const cue=/^(?:piga mwelekeo|chagua(?:\s+(?:moja|mojawapo|unachotaka|unachopendelea|jibu|kipengele|mwelekeo|hapa))?|niambie (?:unachotaka|unachopendelea|uchaguo wako|chaguo lako)|choose(?:\s+(?:one|an option|your preferred option))?|pick(?:\s+(?:one|an option))?|select(?:\s+(?:one|an option))?|which (?:one|option) (?:do you prefer|would you like)|let me know which(?: one)?)[.!?:\s]*$/i;
+ let end=nonempty.length-1,tail=nonempty[end];const hasCue=cue.test(plain(tail.l));if(hasCue)end--;
+ const bullet=/^(?:[-*•]\s+|\d{1,2}[.)]\s+|[A-Fa-f][.)]\s+)(.+)$/;
+ let start=end;while(start>=0&&bullet.test(plain(nonempty[start].l)))start--;start++;
  const count=end-start+1;if(count<2||count>6||start===0)return null;
- const intro=nonempty.slice(Math.max(0,start-2),start).map(x=>x.l).join(' ');
- const question=/\?|(?:choose|pick|select|chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|which|would you like|what would you)/i.test(intro);
- if(!question||(!hasCue&&!/\b(?:chagua|choose|pick|select|unataka|ungependa|unapendelea|tuchunguze|tuanze|which|would you like|what would you)\b/i.test(intro)))return null;
- const options=nonempty.slice(start,end+1).map(x=>x.l.match(bullet)[1].replace(/\*\*/g,'').trim());
+ const intro=nonempty.slice(Math.max(0,start-2),start).map(x=>plain(x.l)).join(' ');
+ const invitation=/\b(?:chagua|choose|pick|select|unataka|ungependa|unapendelea|unachagua|tuchunguze|tuanze|which|would you like|what would you|do you want|shall we|should i|je,?\s+tuendelee|je,?\s+unataka)\b/i;
+ if(!invitation.test(intro)&&!hasCue)return null;
+ // Require a question or explicit choice cue, not a list introduced by a mere mention of a preference.
+ if(!/\?/.test(intro)&&!hasCue&&!/\b(?:chagua|choose|pick|select)\b/i.test(intro))return null;
+ const options=nonempty.slice(start,end+1).map(x=>plain(plain(x.l).match(bullet)[1]));
  if(options.some(x=>!x||x.length>160||/https?:|[\x60<>]|\[\d+\]/i.test(x))||new Set(options.map(x=>x.toLowerCase())).size!==count)return null;
- const sw=/\b(?:chagua|unataka|ungependa|unapendelea|tuchunguze|tuanze|niambie|mwelekeo|kuhusu|kwa mfano)\b/i.test(intro+' '+(hasCue?tail.l:''));
+ const sw=/\b(?:chagua|unataka|ungependa|unapendelea|unachagua|tuchunguze|tuanze|tuendelee|niambie|mwelekeo|kuhusu|kwa mfano|ndiyo|hapana)\b/i.test(intro+' '+options.join(' ')+' '+(hasCue?tail.l:''));
  return {start:nonempty[start].i,end:hasCue?tail.i:nonempty[end].i,options,sw};
 }
 function renderFollowupChoices(el,choice,m){
