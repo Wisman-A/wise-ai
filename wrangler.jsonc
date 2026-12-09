@@ -15,5 +15,11 @@
   "ai": {
     "binding": "AI"
   },
-  "keep_vars": true
+  "keep_vars": true,
+  "kv_namespaces": [
+    {
+      "binding": "WISE_CONNECTOR_KV",
+      "id": "c373f5e7ef8e4ea6a65719dc5b1c0750"
+    }
+  ]
 }
