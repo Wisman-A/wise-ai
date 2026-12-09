@@ -478,12 +478,54 @@ async function buildLiveArtifact(ai,task,previous){
  const content=ARTIFACT_MARK+JSON.stringify(a);if(content.length>16000)throw Error('Incomplete website prototype. Source exceeds chat storage limit.');
  return {content,model:'WISE Live Artifact · '+routed.model};
 }
+function hostingOrigin(env,appOrigin){
+ if(env.WISE_HOSTING_FREE_CONFIRMED!=='true'||!env.WISE_HOSTING_KV||typeof env.WISE_HOSTING_ORIGIN!=='string')return null;
+ try{const u=new URL(env.WISE_HOSTING_ORIGIN);if(u.protocol!=='https:'||u.origin===appOrigin||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||!/\.[a-z]{2,}$/i.test(u.hostname))return null;return u.origin}catch{return null}
+}
+async function hostingDigest(value){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}
+function hostingId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)}
+async function hostingAction(req,env,url,user,headers){
+ const origin=hostingOrigin(env,url.origin),action=url.pathname.slice('/api/ai/hosting-'.length);
+ if(!['status','publish','unpublish','list'].includes(action))return response({error:'Not found'},404);
+ if(action==='status')return response({ready:!!origin,origin});
+ if(!origin)return response({error:'Hosting not connected. Configure the separate hosting Worker, shared KV and free-plan confirmation.'},503);
+ const kv=env.WISE_HOSTING_KV;
+ if(action==='list'){
+  const page=await kv.list({prefix:'site:',limit:100});
+  const sites=page.keys.filter(k=>k.metadata?.owner===user.id&&hostingId(k.name.slice(5))).map(k=>({id:k.name.slice(5),title:String(k.metadata.title||'Website').slice(0,120),updated:k.metadata.updated,url:origin+'/s/'+k.name.slice(5)+'/'}));
+  return response({sites,partial:!page.list_complete});
+ }
+ if(Number(req.headers.get('Content-Length')||0)>2000)return response({error:'Invalid hosting request'},413);
+ const raw=await req.text();if(raw.length>2000)return response({error:'Invalid hosting request'},413);
+ let data;try{data=JSON.parse(raw)}catch{return response({error:'Invalid hosting request'},400)}
+ if(!hostingId(data.id)||data.confirm!==true)return response({error:'Explicit confirmation and a valid website ID are required.'},400);
+ const id=data.id.toLowerCase(),key='site:'+id;
+ const old=await kv.get(key,{type:'json'});
+ if(old&&old.owner!==user.id)return response({error:'Forbidden'},403);
+ if(action==='unpublish'){
+  if(!old)return response({ok:true,removed:false});
+  await kv.delete(key);return response({ok:true,removed:true});
+ }
+ const r=await fetch(BASE+'/rest/v1/wise_messages?select=id,role,content&user_id=eq.'+encodeURIComponent(user.id)+'&id=eq.'+id+'&role=eq.assistant&limit=1',{headers,signal:AbortSignal.timeout(15000)});
+ if(!r.ok)return response({error:'Could not load your website.'},503);
+ const rows=await r.json(),a=parseLiveArtifact(rows?.[0]?.content);
+ if(!a)return response({error:'Website artifact not found.'},404);
+ if(typeof data.digest!=='string'||! /^[0-9a-f]{64}$/.test(data.digest)||data.digest!==await hostingDigest(rows[0].content))return response({error:'Website changed since review. Reopen the latest artifact and approve again.'},409);
+ if(!old){
+  const page=await kv.list({prefix:'site:',limit:100});
+  if(!page.list_complete||page.keys.filter(k=>k.metadata?.owner===user.id).length>=20)return response({error:'Hosting limit reached. Unpublish an older website first.'},409);
+ }
+ const updated=new Date().toISOString();
+ await kv.put(key,JSON.stringify({owner:user.id,title:a.title,html:a.html,updated}),{metadata:{owner:user.id,title:a.title,updated}});
+ return response({ok:true,url:origin+'/s/'+id+'/',updated,notice:'Published to storage. Public availability may take time to propagate.'});
+}
 async function aiRoute(req,env,url){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
  const headers={apikey:KEY,Authorization:'Bearer '+token};
  try{
  const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
+ if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
  const enabled=env.WISE_FREE_PLAN_CONFIRMED==='true'&&!!env.AI;
  if(url.pathname==='/api/ai/status')return response({enabled,model:enabled?'WISE Auto':null,engines:enabled?Object.values(ENGINES).map(x=>x.label):[],openrouterEnabled:enabled&&!!env.OPENROUTER_API_KEY,geminiTextEnabled:enabled&&geminiTextAvailable(env),searchEnabled:enabled&&env.WISE_SEARCH_FREE_CONFIRMED==='true'&&!!env.TAVILY_API_KEY});
  if(!['/api/ai/chat','/api/ai/image','/api/ai/image-edit','/api/ai/speech','/api/ai/analyze','/api/ai/developer','/api/ai/project-builder'].includes(url.pathname))return response({error:'Not found'},404);
