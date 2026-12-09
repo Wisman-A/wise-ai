@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.28';
+const APP_VERSION='0.8.29';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -398,21 +398,48 @@ async function readAnswer(text,lang){text=splitWebSources(text).body;if(!session
 
 
 function safeWebUrl(value,image=false){if(typeof value!=='string'||value.length>1500)return null;try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password)return null;if(image&&(u.port||!/\.[a-z]{2,}$/i.test(u.hostname)||/\.(local|internal|localhost|test|example|invalid|onion|lan|home)$/i.test(u.hostname)))return null;return u.href}catch{return null}}
-function splitWebSources(text){const raw=String(text),mark='\n[WISE_WEB_SOURCES]',i=raw.lastIndexOf(mark);if(i<0)return {body:raw,sources:[],images:[]};try{const parsed=JSON.parse(raw.slice(i+mark.length));const list=Array.isArray(parsed)?parsed:parsed?.sources;if(!Array.isArray(list))throw Error();const sources=list.slice(0,8).map((x,i)=>({number:i+1,title:String(x?.title||'').slice(0,160),url:safeWebUrl(x?.url),date:typeof x?.date==='string'?x.date.slice(0,60):''})).filter(x=>x.title&&x.url);const images=(Array.isArray(parsed?.images)?parsed.images:[]).slice(0,3).map(x=>({url:safeWebUrl(x?.url,true),description:typeof x?.description==='string'?x.description.slice(0,180):''})).filter(x=>x.url);return {body:raw.slice(0,i),sources,images}}catch{return {body:raw,sources:[],images:[]}}}
+function splitWebSources(text){const raw=String(text),mark='\n[WISE_WEB_SOURCES]',i=raw.lastIndexOf(mark);if(i<0)return {body:raw,sources:[],images:[]};try{const parsed=JSON.parse(raw.slice(i+mark.length));const list=Array.isArray(parsed)?parsed:parsed?.sources;if(!Array.isArray(list))throw Error();const sources=list.slice(0,8).map((x,i)=>({number:i+1,title:String(x?.title||'').slice(0,160),url:safeWebUrl(x?.url),icon:safeWebUrl(x?.icon,true),date:typeof x?.date==='string'?x.date.slice(0,60):''})).filter(x=>x.title&&x.url);const images=(Array.isArray(parsed?.images)?parsed.images:[]).slice(0,3).map(x=>({url:safeWebUrl(x?.url,true),description:typeof x?.description==='string'?x.description.slice(0,180):''})).filter(x=>x.url);return {body:raw.slice(0,i),sources,images}}catch{return {body:raw,sources:[],images:[]}}}
 function readableAnswer(text){const artifact=readLiveArtifact(text);if(artifact)return artifact.title+'\n\n'+artifact.html;const {body,sources}=splitWebSources(text);return body+(sources.length?'\n\nSources:\n'+sources.map(s=>'['+s.number+'] '+s.title+' — '+s.url).join('\n'):'')}
 function sourceHost(s){try{return new URL(s.url).hostname.replace(/^www\./i,'')}catch{return 'Website'}}
 function sourceShortTitle(s){const t=String(s.title||'').replace(/\s+/g,' ').trim()||sourceHost(s);return t.length>70?t.slice(0,67).trimEnd()+'…':t}
+const sourceIconCache=new Map();
 function sourceIconURL(s){
  try{const u=new URL(s.url),host=u.hostname.toLowerCase();if(u.protocol!=='https:'||u.username||u.password||u.port||!/\.[a-z]{2,}$/i.test(host)||/\.(?:local|internal|localhost|test|example|invalid|onion|lan|home)$/i.test(host))return null;return u.origin+'/favicon.ico'}catch{return null}
+}
+function sourceIconCandidates(s){
+ const direct=sourceIconURL(s);if(!direct)return [];
+ const host=new URL(s.url).hostname.toLowerCase();
+ // Tavily's discovered icon, conventional favicon, then a public domain-only icon lookup.
+ const discovered=safeWebUrl(s.icon,true);
+ const fallback='https://www.google.com/s2/favicons?domain='+encodeURIComponent(host)+'&sz=64';
+ const choices=[discovered,direct,fallback].filter(Boolean),cached=sourceIconCache.get(host);
+ return [...new Set([cached?.expires>Date.now()&&choices.includes(cached.url)?cached.url:null,...choices].filter(Boolean))];
+}
+function rememberSourceIcon(host,url){
+ sourceIconCache.delete(host);sourceIconCache.set(host,{url,expires:Date.now()+86400000});while(sourceIconCache.size>128)sourceIconCache.delete(sourceIconCache.keys().next().value);
 }
 function sourceIcon(s){
  const icon=document.createElement('span');icon.className='source-icon';icon.setAttribute('aria-hidden','true');
  icon.textContent=(sourceHost(s)[0]||'W').toUpperCase();
- const url=sourceIconURL(s);if(!url)return icon;
- const img=document.createElement('img');img.alt='';img.width=20;img.height=20;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.hidden=true;
- img.addEventListener('load',()=>{img.hidden=false;icon.classList.add('has-icon')},{once:true});
- img.addEventListener('error',()=>img.remove(),{once:true});
- icon.append(img);img.src=url;return icon;
+ const choices=sourceIconCandidates(s);if(!choices.length)return icon;
+ const host=new URL(s.url).hostname.toLowerCase();let index=0;
+ function attempt(){
+  const url=choices[index++];if(!url)return;
+  const img=document.createElement('img');img.alt='';img.width=20;img.height=20;img.loading='eager';img.decoding='async';img.referrerPolicy='no-referrer';img.className='source-icon-loading';
+  let finished=false,timer;
+  function fail(){if(finished)return;finished=true;clearTimeout(timer);img.remove();if(sourceIconCache.get(host)?.url===url)sourceIconCache.delete(host);attempt()}
+  img.addEventListener('load',()=>{if(finished)return;if(!img.naturalWidth||!img.naturalHeight){fail();return}finished=true;clearTimeout(timer);img.classList.remove('source-icon-loading');icon.classList.add('has-icon');rememberSourceIcon(host,url)},{once:true});
+  img.addEventListener('error',fail,{once:true});
+  icon.append(img);timer=setTimeout(fail,4000);img.src=url;
+ }
+ attempt();return icon;
+}
+function uniqueSourceRows(sources){
+ const seen=new Set();return sources.filter(s=>{let key=s.url;try{const u=new URL(s.url);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^(fbclid|gclid)$/i.test(k))u.searchParams.delete(k);key=u.href}catch{}if(seen.has(key))return false;seen.add(key);return true});
+}
+function sourceSummaryOrder(sources){
+ const score=s=>{const host=sourceHost(s).toLowerCase();return /(?:^|\.)tavily\.com$/.test(host)?-2:/\.(?:gov|edu|ac)(?:\.[a-z]{2})?$/.test(host)?2:0};
+ return sources.map((s,i)=>({s,i})).sort((a,b)=>score(b.s)-score(a.s)||a.i-b.i).map(x=>x.s);
 }
 function sourceLink(s,className){
  const link=document.createElement('a');link.className=className;link.href=s.url;link.target='_blank';link.rel='noopener noreferrer';link.title=s.title+' — '+sourceHost(s);link.setAttribute('aria-label','Source '+s.number+': '+s.title+' ('+sourceHost(s)+')');return link;
@@ -441,10 +468,11 @@ function sourceCard(s){
 }
 function renderSourceSummary(el,sources){
  if(!sources.length)return;
+ sources=uniqueSourceRows(sources);
  const box=document.createElement('details');box.className='web-sources-compact';
  const summary=document.createElement('summary'),icons=document.createElement('span'),label=document.createElement('span'),arrow=document.createElement('span');
  icons.className='source-stack';icons.setAttribute('aria-hidden','true');const seen=new Set();
- for(const s of sources){const host=sourceHost(s);if(seen.has(host))continue;seen.add(host);icons.append(sourceIcon(s));if(seen.size===3)break}
+ for(const s of sourceSummaryOrder(sources)){const host=sourceHost(s);if(seen.has(host))continue;seen.add(host);icons.append(sourceIcon(s));if(seen.size===3)break}
  label.className='source-summary-label';label.textContent='Sources · '+sources.length;arrow.className='source-chevron';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');
  summary.append(icons,label,arrow);box.append(summary);
  const list=document.createElement('div');list.className='source-list';

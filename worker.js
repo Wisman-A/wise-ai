@@ -115,11 +115,16 @@ function isWebNavigation(query){
  const q=query.trim();
  return /^(?:(?:naomba|tafadhali|please)\s+)?(?:(?:nipe|nitumie|nionyeshe|tafuta|nitafutie|find|show me|give me|send me|open|fungua)\s+)?(?:(?:the\s+)?(?:official\s+)?(?:website|web\s*site|tovuti|link|kiungo|url|web)(?:\s+(?:rasmi|official|elekezi|ya|za|of|for|to|la))?|(?:official website|tovuti rasmi))\s+\S/i.test(q)&&!/\b(how|jinsi|tengeneza|create|design|build|code|what is|maana|chambua)\b/i.test(q);
 }
+function safeSourceFavicon(value){
+ if(typeof value!=='string'||value.length>700)return '';
+ try{const u=new URL(value),host=u.hostname.toLowerCase();if(u.protocol!=='https:'||u.username||u.password||u.port||!/\.[a-z]{2,}$/i.test(host)||/\.(?:local|internal|localhost|test|example|invalid|onion|lan|home)$/i.test(host))return '';return u.href}catch{return ''}
+}
+function canonicalSourceURL(u){const copy=new URL(u.href);copy.hash='';for(const k of [...copy.searchParams.keys()])if(/^utm_|^(fbclid|gclid)$/i.test(k))copy.searchParams.delete(k);return copy.href}
 function rankWebSources(items,query,navigation){
  const tokens=query.toLowerCase().match(/[a-z0-9]{3,}/g)||[];
  const terms=tokens.filter(t=>!['website','tovuti','official','rasmi','link','kiungo','nipe','naomba','tafuta','nitafutie','please','elekezi','web','show','find','the','for','and'].includes(t));
  const authority=host=>/\.(?:gov|edu|ac)(?:\.[a-z]{2})?$/.test(host)||/(?:^|\.)(?:who\.int|un\.org|worldbank\.org|ietf\.org|w3\.org|mozilla\.org|reuters\.com|apnews\.com|bbc\.com|bbc\.co\.uk)$/.test(host);
- const score=(s,i)=>{const u=new URL(s.url),host=u.hostname.replace(/^www\./,'');const officialMatch=terms.some(t=>host.split(/[.-]/).includes(t)||host.split('.')[0]===t);return (6-i)*.5+(authority(host)?2:0)+(navigation&&officialMatch?9:0)+(navigation&&u.pathname==='/'?1:0)};
+ const score=(s,i)=>{const u=new URL(s.url),host=u.hostname.replace(/^www\./,'');const officialMatch=terms.some(t=>host.split(/[.-]/).includes(t)||host.split('.')[0]===t);return (6-i)*.5+(authority(host)?3:0)+(officialMatch?(navigation?9:2):0)+(navigation&&u.pathname==='/'?1:0)-(/(?:^|\.)tavily\.com$/.test(host)&&!terms.includes('tavily')?9:0)};
  return items.map((s,i)=>({s,score:score(s,i)})).sort((a,b)=>b.score-a.score).map(x=>x.s);
 }
 function deepSourceList(items,query){
@@ -129,7 +134,7 @@ function deepSourceList(items,query){
   let u;try{u=new URL(item.url)}catch{continue}
   if(u.protocol!=='https:'||u.username||u.password||u.port||u.href.length>800||!/\.[a-z]{2,}$/i.test(u.hostname)||/\.(local|internal|localhost|test|example|invalid|onion|lan|home)$/i.test(u.hostname))continue;
   u.hash='';for(const key of [...u.searchParams.keys()])if(/^utm_|^(fbclid|gclid)$/i.test(key))u.searchParams.delete(key);
-  if(seen.has(u.href))continue;seen.add(u.href);sources.push({title:item.title.slice(0,160),url:u.href,excerpt:item.content.slice(0,1200),date:typeof item.published_date==='string'?item.published_date.slice(0,60):''});
+  if(seen.has(u.href))continue;seen.add(u.href);sources.push({title:item.title.slice(0,160),url:u.href,icon:safeSourceFavicon(item.favicon),excerpt:item.content.slice(0,1200),date:typeof item.published_date==='string'?item.published_date.slice(0,60):''});
  }
  const ranked=rankWebSources(sources,query,false),hosts=new Set(),first=[],rest=[];
  for(const s of ranked){const host=new URL(s.url).hostname.replace(/^www\./,'');(hosts.has(host)?rest:first).push(s);hosts.add(host)}
@@ -137,7 +142,7 @@ function deepSourceList(items,query){
 }
 async function deepSearch(env,query,options){
  const retrieve=async q=>{
-  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({...options,query:q,search_depth:'basic',auto_parameters:false,max_results:6,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(12000)});
+  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({...options,query:q,search_depth:'basic',auto_parameters:false,max_results:6,include_answer:false,include_raw_content:false,include_images:false,include_favicon:true}),signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Error([429,432,433].includes(r.status)?'Web search limit reached. No paid fallback.':'Web search temporarily unavailable.');
   const data=await r.json();return Array.isArray(data.results)?data.results.slice(0,6):[];
  };
@@ -611,13 +616,13 @@ async function aiRoute(req,env,url){
    const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Dar_es_Salaam'});
    try{
      if(deepResearch||agentWeb){const research=await deepSearch(env,searchQuery,{topic:news?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,safe_search:true});webSources=research.sources;researchPartial=research.partial;}else{
-     const sr=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:searchQuery,search_depth:'basic',auto_parameters:false,max_results:navigation?4:6,topic:news&&!navigation?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,include_answer:false,include_raw_content:false,include_images:visual,include_image_descriptions:visual,safe_search:true}),signal:AbortSignal.timeout(15000)});
+     const sr=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:searchQuery,search_depth:'basic',auto_parameters:false,max_results:navigation?4:6,topic:news&&!navigation?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,include_answer:false,include_raw_content:false,include_images:visual,include_image_descriptions:visual,include_favicon:true,safe_search:true}),signal:AbortSignal.timeout(15000)});
      if(!sr.ok)return response({error:[429,432,433].includes(sr.status)?'Web search limit reached. No paid fallback.':sr.status===401?'Search key unavailable. Check settings.':'Web search temporarily unavailable.'},503);
      const data=await sr.json(),seen=new Set();
      for(const item of Array.isArray(data.results)?data.results.slice(0,6):[]){
        if(typeof item.url!=='string'||typeof item.title!=='string'||typeof item.content!=='string')continue;
-       let u;try{u=new URL(item.url)}catch{continue}if(u.protocol!=='https:'||u.username||u.password||u.href.length>1000||seen.has(u.href))continue;seen.add(u.href);
-       webSources.push({title:item.title.slice(0,160),url:u.href,excerpt:item.content.slice(0,1600),date:typeof item.published_date==='string'?item.published_date.slice(0,60):''});
+       let u;try{u=new URL(item.url)}catch{continue}if(u.protocol!=='https:'||u.username||u.password||u.href.length>1000)continue;const canonical=canonicalSourceURL(u);if(seen.has(canonical))continue;seen.add(canonical);
+       webSources.push({title:item.title.slice(0,160),url:u.href,icon:safeSourceFavicon(item.favicon),excerpt:item.content.slice(0,1600),date:typeof item.published_date==='string'?item.published_date.slice(0,60):''});
      }
      
      webSources=rankWebSources(webSources,query,navigation);
@@ -662,7 +667,7 @@ async function aiRoute(req,env,url){
  const value=result?.choices?.[0]?.message?.content??result?.response;let answer=typeof value==='string'?value.replace(/<think>[\s\S]*?<\/think>/g,'').trim():'';
  const lang=answer.match(/^\[lang:([a-z]{2,3}(?:-[A-Za-z]{2,8})?)\]\s*/i)?.[1]||null;answer=answer.replace(/^\[lang:[a-z]{2,3}(?:-[A-Za-z]{2,8})?\]\s*/i,'').trim();
  if(!answer||answer.startsWith('<think>'))return response({error:'Model returned no usable answer. Try a shorter question.'},502);
-  answer=answer.replace(/\n\[WISE_WEB_SOURCES\][\s\S]*$/,'').trim();if((deepResearch||agentWeb)&&!researchCitationsValid(answer,webSources.length)){answer=evidenceOnly(rows[0].content,webSources,researchPartial).replace(/^\[lang:[^\]]+\]\s*/,'');usedModel=agentWeb?'WISE Agent · Evidence only':'WISE Research · Evidence only'}else if(deepResearch&&usedModel!=='WISE Research · Evidence only'){usedModel='WISE Research · '+usedModel;}if(webSources.length||webImages.length){if(result?.choices?.[0]?.finish_reason==='length')answer=answer.trimEnd()+'\n\n[Response reached its length limit. Ask for the remaining details.]';const metadata='\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:webSources.map(({title,url,date})=>({title,url,date})),images:webImages});const room=16000-metadata.length;if(room<100)return response({error:'Search source metadata too large. Narrow the query.'},503);if(answer.length>room)answer=answer.slice(0,room-40)+'\n[Response shortened to fit storage.]';answer+=metadata;}
+  answer=answer.replace(/\n\[WISE_WEB_SOURCES\][\s\S]*$/,'').trim();if((deepResearch||agentWeb)&&!researchCitationsValid(answer,webSources.length)){answer=evidenceOnly(rows[0].content,webSources,researchPartial).replace(/^\[lang:[^\]]+\]\s*/,'');usedModel=agentWeb?'WISE Agent · Evidence only':'WISE Research · Evidence only'}else if(deepResearch&&usedModel!=='WISE Research · Evidence only'){usedModel='WISE Research · '+usedModel;}if(webSources.length||webImages.length){if(result?.choices?.[0]?.finish_reason==='length')answer=answer.trimEnd()+'\n\n[Response reached its length limit. Ask for the remaining details.]';const metadata='\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:webSources.map(({title,url,date,icon})=>({title,url,date,...(icon?{icon}:{})})),images:webImages});const room=16000-metadata.length;if(room<100)return response({error:'Search source metadata too large. Narrow the query.'},503);if(answer.length>room)answer=answer.slice(0,room-40)+'\n[Response shortened to fit storage.]';answer+=metadata;}
  const save=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?{content:answer.slice(0,16000),model:usedModel}:{user_id:user.id,chat_id:chatId,role:'assistant',content:answer.slice(0,16000),model:usedModel}),signal:AbortSignal.timeout(15000)});if(!save.ok)return response({error:'Answer could not be saved.'},503);
  const saved=await save.json();if(!Array.isArray(saved)||!saved[0])return response({error:'Reply could not be saved'},409);return response({message:saved[0],model:usedModel,lang});
  }catch(e){return response({error:/quota|limit|429|neuron/i.test(String(e?.message||''))?'AI usage limit reached. Try later.':'AI service temporarily unavailable.'},503)}
