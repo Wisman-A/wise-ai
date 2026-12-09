@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.34';
+const APP_VERSION='0.8.35';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1030,6 +1030,8 @@ async function removeHostedSite(id){
 }
 function openDeepResearch(){if(!session||busy)return;if(!searchEnabled){status('Deep Research needs the Tavily Free plan key.');return}if(document.body.dataset.page!=='home')switchWorkspace('home');const p=$('prompt');if(!p.value.trim())p.value='/research ';else if(!deepResearchIntent(p.value))p.value='/research '+p.value;resizeComposer();p.focus();status('Deep Research · up to 2 basic search credits')}
 function openWiseAgent(){if(!session||busy)return;if(document.body.dataset.page!=='home')switchWorkspace('home');setImageNext(false);setSearchNext(false);setAgentMode(true);const p=$('prompt');p.value=p.value.replace(/^\/agent(?:-web)?(?:\s+|$)/i,'');resizeComposer();p.focus();status('WISE Agent · Ready. Tap the globe for optional web research.');}
+const WISE_PLUGINS=[["gmail","Gmail","Email and inbox","https://mail.google.com","Productivity"],["drive","Google Drive","Drive, Docs, Sheets and Slides","https://drive.google.com","Productivity"],["calendar","Google Calendar","Calendar and events","https://calendar.google.com","Productivity"],["outlook","Outlook Email","Email and inbox","https://outlook.live.com","Productivity"],["canva","Canva","Graphics and creative designs","https://www.canva.com","Creative"],["github","GitHub","Browse public repositories","https://github.com","Developer",true],["wikipedia","Wikipedia","Search public encyclopedia articles","https://www.wikipedia.org","Research",true],["openlibrary","Open Library","Find books and authors","https://openlibrary.org","Research",true],["pypi","PyPI","Look up Python package metadata","https://pypi.org","Developer",true],["supabase","Supabase","Database and authentication","https://supabase.com","Developer"],["cloudflare","Cloudflare","Hosting and deployment","https://www.cloudflare.com","Developer"],["figma","Figma","UI and UX design","https://www.figma.com","Creative"],["notion","Notion","Notes and workspaces","https://www.notion.so","Productivity"],["slack","Slack","Team communication","https://slack.com","Productivity"],["teams","Microsoft Teams","Meetings and collaboration","https://teams.microsoft.com","Productivity"],["onedrive","OneDrive","Cloud files","https://onedrive.live.com","Productivity"],["dropbox","Dropbox","Cloud files","https://www.dropbox.com","Productivity"],["trello","Trello","Task boards","https://trello.com","Productivity"],["asana","Asana","Project management","https://asana.com","Productivity"],["linear","Linear","Issue tracking","https://linear.app","Developer"],["gitlab","GitLab","Source repositories","https://gitlab.com","Developer"],["vercel","Vercel","Web deployment","https://vercel.com","Developer"],["netlify","Netlify","Web deployment","https://www.netlify.com","Developer"],["firebase","Firebase","App backend","https://firebase.google.com","Developer"],["youtube","YouTube","Video discovery","https://www.youtube.com","Media"],["spotify","Spotify","Music and podcasts","https://open.spotify.com","Media"],["instagram","Instagram","Social media","https://www.instagram.com","Media"],["facebook","Facebook","Social media","https://www.facebook.com","Media"],["whatsapp","WhatsApp","Messaging","https://www.whatsapp.com","Media"],["telegram","Telegram","Messaging","https://telegram.org","Media"],["heygen","HeyGen","AI video creation","https://www.heygen.com","Creative"],["adobe","Adobe Express","Creative design","https://www.adobe.com/express/","Creative"],["microsoft","Microsoft 365","Office documents","https://www.microsoft365.com","Productivity"],["maps","Google Maps","Places and maps","https://maps.google.com","Research"]];
+let pluginSelected=null,pluginEpoch=0,pluginBusy=false,pluginInstalledOnly=false;
 let connectEpoch=0,connectBusy=false,connectRepo='',connectPath='',connectFile=null;
 function connectStatus(t){$('connectStatus').textContent=t}
 function connectControls(){
@@ -1037,10 +1039,49 @@ function connectControls(){
  for(const b of $('connectEntries').querySelectorAll('button'))b.disabled=connectBusy||b.dataset.unreadable==='yes';
 }
 function closeConnectedApps(force=false){
+ pluginEpoch++;pluginBusy=false;pluginSelected=null;pluginInstalledOnly=false;$('pluginSearch').value='';$('pluginResults').replaceChildren();$('pluginQuery').value='';$('pluginDetail').hidden=true;$('pluginDirectory').hidden=false;$('pluginGithub').hidden=true;
  connectEpoch++;connectBusy=false;connectRepo='';connectPath='';connectFile=null;$('connectRepo').value='';$('connectEntries').replaceChildren();$('connectLocation').textContent='';$('connectCode').textContent='';$('connectCode').hidden=true;connectStatus('');connectControls();
  if($('connectedDialog').open)$('connectedDialog').close();
 }
-function openConnectedApps(){if(!session||busy||devBusy)return;sidebar(false);if(!$('connectedDialog').open)$('connectedDialog').showModal();connectControls()}
+function pluginIcon(app){const node=sourceIcon({url:app[3],title:app[1]});node.classList.add('plugin-logo');return node}
+function pluginPins(){const defaults=['github','wikipedia','openlibrary','pypi'];try{const v=JSON.parse(localStorage.getItem('wise-plugin-pins-'+userId())||'null');if(Array.isArray(v))return v.filter(id=>WISE_PLUGINS.some(x=>x[0]===id&&x[5]))}catch{}return defaults}
+function pluginPin(id,on){const pins=new Set(pluginPins());on?pins.add(id):pins.delete(id);try{localStorage.setItem('wise-plugin-pins-'+userId(),JSON.stringify([...pins]))}catch{return false}return true}
+function pluginRender(){
+ const q=$('pluginSearch').value.trim().toLowerCase(),pins=pluginPins(),installed=$('pluginInstalled'),list=$('pluginList');installed.replaceChildren();list.replaceChildren();
+ $('pluginInstalledSection').hidden=!!q;$('pluginInstalled').hidden=pluginInstalledOnly;$('pluginListTitle').textContent=pluginInstalledOnly?'Installed':q?'Search results':'Popular';
+ $('pluginInstalledToggle').textContent=pluginInstalledOnly?'Show all':'Installed ›';
+ for(const id of pins){const app=WISE_PLUGINS.find(x=>x[0]===id);if(!app)continue;const b=document.createElement('button');b.type='button';b.title=app[1];b.setAttribute('aria-label',app[1]);b.append(pluginIcon(app));b.onclick=()=>pluginOpen(app);installed.append(b)}
+ const entries=WISE_PLUGINS.filter(x=>(!pluginInstalledOnly||pins.includes(x[0]))&&(!q||x.slice(0,5).join(' ').toLowerCase().includes(q)));
+ for(const app of entries){
+  const row=document.createElement('div');row.className='plugin-row';const main=document.createElement('button');main.type='button';main.className='plugin-main';main.append(pluginIcon(app));const info=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=app[1];desc.textContent=app[2]+(app[5]?'':' · Not connected');info.append(name,desc);main.append(info);main.onclick=()=>pluginOpen(app);
+  const action=document.createElement('button');action.type='button';action.className='plugin-action';action.textContent=pins.includes(app[0])?'•••':'+';action.setAttribute('aria-label',(pins.includes(app[0])?'Open ':'View ')+app[1]);action.onclick=()=>pluginOpen(app);row.append(main,action);list.append(row)
+ }
+ $('pluginEmpty').hidden=entries.length>0;
+}
+function pluginHome(){
+ pluginEpoch++;pluginBusy=false;pluginSelected=null;connectEpoch++;connectBusy=false;connectRepo='';connectPath='';connectFile=null;$('connectRepo').value='';$('connectEntries').replaceChildren();$('connectLocation').textContent='';$('connectCode').textContent='';$('connectCode').hidden=true;connectStatus('');connectControls();$('pluginQuery').value='';$('pluginResults').replaceChildren();$('pluginDetail').hidden=true;$('pluginGithub').hidden=true;$('pluginDirectory').hidden=false;$('pluginTitle').textContent='Plugins';$('pluginSearchWrap').hidden=false;pluginRender();
+}
+function pluginOpen(app){
+ pluginEpoch++;pluginBusy=false;pluginSelected=app;$('pluginDirectory').hidden=true;$('pluginSearchWrap').hidden=true;$('pluginTitle').textContent=app[1];$('pluginDetail').hidden=false;$('pluginGithub').hidden=app[0]!=='github';$('pluginPublicSearch').hidden=!app[5]||app[0]==='github';$('pluginDetailLogo').replaceChildren(pluginIcon(app));$('pluginDetailName').textContent=app[1];$('pluginDetailDescription').textContent=app[2];$('pluginDetailStatus').textContent=app[5]?'Available · Public access only':'Not connected · Account integration is not implemented yet.';$('pluginOfficial').href=app[3];$('pluginQuery').value='';$('pluginResults').replaceChildren();$('pluginQueryStatus').textContent='';$('pluginQueryRun').disabled=false;$('pluginQuery').disabled=false;$('pluginQuery').placeholder=app[0]==='pypi'?'Python package name':'Search public information';$('pluginLanguage').hidden=app[0]!=='wikipedia';
+ $('pluginPin').hidden=!app[5];$('pluginPin').textContent=pluginPins().includes(app[0])?'Remove from Installed':'Add to Installed';
+}
+function openConnectedApps(){if(!session||busy||devBusy)return;sidebar(false);pluginInstalledOnly=false;$('pluginSearch').value='';pluginHome();if(!$('connectedDialog').open)$('connectedDialog').showModal()}
+$('pluginBack').onclick=()=>{if(pluginSelected)pluginHome();else closeConnectedApps()};
+$('pluginSearch').oninput=pluginRender;
+$('pluginInstalledToggle').onclick=()=>{pluginInstalledOnly=!pluginInstalledOnly;pluginRender()};
+$('pluginPin').onclick=()=>{if(!session||!pluginSelected?.[5])return;const id=pluginSelected[0],on=!pluginPins().includes(id);if(pluginPin(id,on))$('pluginPin').textContent=on?'Remove from Installed':'Add to Installed';else $('pluginDetailStatus').textContent='Could not save preference on this device.'};
+$('pluginQueryForm').onsubmit=async e=>{
+ e.preventDefault();if(!session||busy||pluginBusy||!pluginSelected?.[5]||pluginSelected[0]==='github')return;
+ const query=$('pluginQuery').value.trim();if(!query||query.length>160||/[@<>]|https?:\/\/|\b(?:password|passcode|api.?key|secret|token|otp|nywila|nenosiri)\b/i.test(query)){$('pluginQueryStatus').textContent='Use public search terms only.';return}
+ const g=generation,epoch=++pluginEpoch,app=pluginSelected[0];pluginBusy=true;$('pluginQueryRun').disabled=true;$('pluginQuery').disabled=true;$('pluginResults').replaceChildren();$('pluginQueryStatus').textContent='Searching '+pluginSelected[1]+'…';
+ try{const data=await aiAPI('plugin-public',{app,query,language:$('pluginLanguage').value},18000);if(g!==generation||epoch!==pluginEpoch||!$('connectedDialog').open)return;
+ for(const item of (data.items||[]).slice(0,8)){const url=safeWebUrl(item.url,true);if(!url)continue;const a=document.createElement('a'),name=document.createElement('strong'),desc=document.createElement('small');a.className='plugin-result';a.href=url;a.target='_blank';a.rel='noopener noreferrer';name.textContent=item.title;desc.textContent=item.description;a.append(name,desc);$('pluginResults').append(a)}
+ $('pluginQueryStatus').textContent=$('pluginResults').childElementCount?'Public results · select to open source.':'No public results found.';
+ }catch(e){if(g===generation&&epoch===pluginEpoch)$('pluginQueryStatus').textContent=e.message||'Provider unavailable.'}
+ finally{if(g===generation&&epoch===pluginEpoch){pluginBusy=false;$('pluginQueryRun').disabled=false;$('pluginQuery').disabled=false}}
+};
+for(const [id,page] of [['pluginNavHome','home'],['pluginNavDot','dot'],['pluginNavMore','more']])$(id).onclick=()=>{closeConnectedApps();switchWorkspace(page)};
+
 function renderConnectedResult(data){
  connectRepo=data.repo;connectPath=data.path;connectFile=null;$('connectLocation').textContent=data.repo+(data.path?' / '+data.path:'');$('connectEntries').replaceChildren();$('connectCode').hidden=true;$('connectCode').textContent='';
  if(data.kind==='directory'){
