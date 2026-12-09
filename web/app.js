@@ -878,7 +878,7 @@ async function refreshHosting(){
 }
 function openHosting(m=null){
  if(!session||busy||hostingBusy)return;sidebar(false);
- const artifact=m&&readLiveArtifact(m.content);hostingTarget=artifact&&m.id?{id:m.id,title:artifact.title}:null;
+ const artifact=m&&readLiveArtifact(m.content);hostingTarget=artifact&&m.id?{id:m.id,title:artifact.title,content:m.content}:null;
  $('hostingTarget').textContent=hostingTarget?'Publish: '+hostingTarget.title:'Manage published websites';
  $('hostingSource').textContent=artifact?.html||'';$('hostingSourceReview').hidden=!artifact;$('hostingSourceReview').open=false;
  $('hostingConfirm').checked=false;$('hostingConfirmWrap').hidden=!hostingTarget;$('hostingPublish').hidden=!hostingTarget;
@@ -892,9 +892,9 @@ $('hostingPublish').onclick=async()=>{
  if(!session||hostingBusy||!hostingReady||!hostingTarget||!$('hostingConfirm').checked)return;
  const g=generation,epoch=hostingEpoch,id=hostingTarget.id;hostingBusy=true;hostingControls();hostingStatus('Publishing approved website…');
  let success=false;
- try{const result=await aiAPI('hosting-publish',{id,confirm:true},30000);if(g!==generation||epoch!==hostingEpoch)return;const url=hostingLink(id);if(!result.ok||!url||result.url!==url)throw Error('Unexpected hosting response');success=true;$('hostingConfirm').checked=false;hostingStatus('Website saved to hosting storage. Public link may take time to become available.');}
+ try{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hostingTarget.content));if(g!==generation||epoch!==hostingEpoch)return;const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');const result=await aiAPI('hosting-publish',{id,confirm:true,digest},30000);if(g!==generation||epoch!==hostingEpoch)return;const url=hostingLink(id);if(!result.ok||!url||result.url!==url)throw Error('Unexpected hosting response');success=true;$('hostingConfirm').checked=false;const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=url;$('hostingStatus').replaceChildren(document.createTextNode('Website saved to hosting storage. Public link may take time to become available: '),link);}
  catch(e){if(g===generation&&epoch===hostingEpoch)hostingStatus(e.message||'Publish failed.')}
- finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls();if(success)void refreshHosting()}}
+ finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls();if(success){$('hostingRefresh').textContent='Refresh sites'}}}
 };
 async function removeHostedSite(id){
  if(!session||hostingBusy||!hostingReady)return;
