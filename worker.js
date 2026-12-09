@@ -711,7 +711,8 @@ async function googleMetadata(app,token){
 }
 const CONNECTOR_ORIGIN='https://wise-ai.wismanangelo.workers.dev';
 const CONNECTOR_CALLBACK=CONNECTOR_ORIGIN+'/api/connect/google/callback';
-function connectorReady(env,origin,app='drive'){const c=googleConfig(env,app);return origin===CONNECTOR_ORIGIN&&env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&!!env.WISE_CONNECTOR_KV&&!!c?.id&&!!c.secret&&!c.duplicate&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')}
+function connectorIssues(env,origin,app='drive'){const c=googleConfig(env,app),issues=[];if(origin!==CONNECTOR_ORIGIN)issues.push('Open the official WISE AI URL');if(env.WISE_CONNECTOR_FREE_CONFIRMED!=='true')issues.push('WISE_CONNECTOR_FREE_CONFIRMED must be true');if(!env.WISE_CONNECTOR_KV)issues.push('WISE_CONNECTOR_KV binding missing');if(!c?.id)issues.push('Google Client ID missing');if(!c?.secret)issues.push('Google Client Secret missing');if(c?.duplicate)issues.push('Separate OAuth client required');if(!/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||''))issues.push('Encryption key missing or invalid (64 hex characters required)');return issues}
+function connectorReady(env,origin,app='drive'){return connectorIssues(env,origin,app).length===0}
 function connectorB64(b){return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function connectorBytes(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
 async function connectorKey(env){return crypto.subtle.importKey('raw',Uint8Array.from(env.WISE_CONNECTOR_ENCRYPTION_KEY.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['encrypt','decrypt'])}
@@ -727,7 +728,7 @@ async function connectorAction(req,env,url,user){
  const data=JSON.parse(raw),app=data.app??'drive';
  if(typeof app!=='string'||!Object.hasOwn(GOOGLE_CONNECTORS,app)||action==='drive-list'&&app!=='drive')return response({error:'Unknown connector'},400);
  const config=googleConfig(env,app),ready=connectorReady(env,url.origin,app),key=app+':'+user.id,context='wise-'+app+'-token:'+user.id;
- if(!ready)return action==='status'?response({ready:false,connected:false}):response({error:'Google OAuth setup required.'},503);
+ if(!ready)return action==='status'?response({ready:false,connected:false,issues:connectorIssues(env,url.origin,app)}):response({error:'Google OAuth setup required.'},503);
  const kv=env.WISE_CONNECTOR_KV;
  if(action==='status')return response({ready:true,connected:!!await kv.get(key)});
  if(action==='start'){

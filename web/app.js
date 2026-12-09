@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.38';
+const APP_VERSION='0.8.39';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1067,7 +1067,7 @@ const googleApps={drive:{name:'Google Drive',note:'View file names, types and mo
 let driveConnectorState=null;
 async function checkDriveConnector(){
  const g=generation,epoch=pluginEpoch,app=pluginSelected[0];$('driveConnect').disabled=true;$('driveDisconnect').hidden=true;$('driveList').hidden=true;$('driveStatus').textContent='Checking connection…';
- try{const data=await aiAPI('connector-status',{app},15000);if(g!==generation||epoch!==pluginEpoch||!Object.hasOwn(googleApps,pluginSelected?.[0]||''))return;driveConnectorState=data;$('driveStatus').textContent=!data.ready?'OAuth setup required by WISE AI owner.':data.connected?'Connected · Read only.':'Ready to connect · Google will ask for permission.';$('driveConnect').disabled=!data.ready||data.connected;$('driveDisconnect').hidden=!data.connected;$('driveList').hidden=!data.connected;$('pluginDetailStatus').textContent=data.connected?'Connected · Read only':'Not connected';}catch(e){if(g===generation&&epoch===pluginEpoch)$('driveStatus').textContent=e.message}
+ try{const data=await aiAPI('connector-status',{app},15000);if(g!==generation||epoch!==pluginEpoch||!Object.hasOwn(googleApps,pluginSelected?.[0]||''))return;driveConnectorState=data;$('driveStatus').textContent=!data.ready?(Array.isArray(data.issues)&&data.issues.length?'Setup required: '+data.issues.join(' · '):'OAuth setup required by WISE AI owner.'):data.connected?'Connected · Read only.':'Ready to connect · Google will ask for permission.';$('driveConnect').disabled=!data.ready||data.connected;$('driveDisconnect').hidden=!data.connected;$('driveList').hidden=!data.connected;$('pluginDetailStatus').textContent=data.connected?'Connected · Read only':'Not connected';}catch(e){if(g===generation&&epoch===pluginEpoch)$('driveStatus').textContent=e.message}
 }
 $('driveConnect').onclick=async()=>{
  if(!session||busy||pluginBusy||!Object.hasOwn(googleApps,pluginSelected?.[0]||'')||!driveConnectorState?.ready||driveConnectorState.connected)return;
