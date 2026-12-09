@@ -21,5 +21,8 @@
       "binding": "WISE_CONNECTOR_KV",
       "id": "c373f5e7ef8e4ea6a65719dc5b1c0750"
     }
+  ],
+  "compatibility_flags": [
+    "fetch_redirect_error"
   ]
 }
