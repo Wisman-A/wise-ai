@@ -719,7 +719,15 @@ async function connectorKey(env){return crypto.subtle.importKey('raw',Uint8Array
 async function connectorSeal(env,obj,context){const iv=crypto.getRandomValues(new Uint8Array(12)),encoder=new TextEncoder(),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(context)},await connectorKey(env),encoder.encode(JSON.stringify(obj)));return connectorB64(iv)+'.'+connectorB64(new Uint8Array(cipher))}
 async function connectorOpen(env,raw,context){if(typeof raw!=='string'||raw.length>16000)throw Error('Invalid connector state');const [iv,cipher,extra]=raw.split('.');if(extra||!iv||!cipher)throw Error('Invalid connector state');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:connectorBytes(iv),additionalData:new TextEncoder().encode(context)},await connectorKey(env),connectorBytes(cipher))))}
 function driveScopeOK(scope){return typeof scope==='string'&&scope.trim()===DRIVE_SCOPE}
-async function googleToken(env,fields,app='drive'){const config=googleConfig(env,app);const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.id,client_secret:config.secret,...fields}),redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Google authorization expired or was rejected. Reconnect.');const data=await r.json();if(typeof data.access_token!=='string'||!data.access_token||data.access_token.length>8192||data.scope&&!scopeOK(data.scope,config.scope))throw Error('Unexpected authorization scope. Reconnect using the dedicated read-only client.');return data}
+class GoogleConnectorError extends Error {}
+async function googleToken(env,fields,app='drive'){
+ const config=googleConfig(env,app);let r;
+ try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.id.trim(),client_secret:config.secret.trim(),...fields}),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{throw new GoogleConnectorError('Google token service unreachable. Reconnect on a stable network.')}
+ let data;try{data=await r.json()}catch{throw new GoogleConnectorError('Google token service returned an invalid response. Reconnect.')}
+ if(!r.ok){const messages={invalid_client:'Google rejected the OAuth Client ID or Client Secret. Check that both belong to the same Google OAuth client.',unauthorized_client:'Google OAuth client is not authorized for this flow. Check Web application settings.',invalid_grant:'Google authorization code or refresh token expired or was rejected. Start Connect with Google again.',redirect_uri_mismatch:'Google redirect URI does not match the configured callback.',invalid_scope:'Google rejected the requested read-only scope.'};throw new GoogleConnectorError(Object.hasOwn(messages,data?.error)?messages[data.error]:'Google token exchange failed. Reconnect or check Google OAuth settings.')}
+ if(typeof data?.access_token!=='string'||!data.access_token||data.access_token.length>8192||data.scope&&!scopeOK(data.scope,config.scope))throw new GoogleConnectorError('Google returned an unexpected token or scope. Reconnect with the dedicated read-only client.');
+ return data;
+}
 async function connectorAction(req,env,url,user){
  const action=url.pathname.slice('/api/ai/connector-'.length);
  if(!['status','start','finish','disconnect','drive-list','list'].includes(action))return response({error:'Unknown connector'},404);
@@ -735,7 +743,7 @@ async function connectorAction(req,env,url,user){
   if(data.confirm!==true||! /^[A-Za-z0-9_-]{43}$/.test(data.challenge||''))return response({error:'Explicit read-only consent required.'},400);
   if(await kv.get(key))return response({error:'Disconnect the current account before connecting another.'},409);
   const state=await connectorSeal(env,{uid:user.id,app,challenge:data.challenge,exp:Date.now()+600000},'wise-google-oauth-state');
-  const params=new URLSearchParams({client_id:config.id,redirect_uri:CONNECTOR_CALLBACK,response_type:'code',scope:config.scope,access_type:'offline',prompt:'consent',code_challenge:data.challenge,code_challenge_method:'S256',state});
+  const params=new URLSearchParams({client_id:config.id.trim(),redirect_uri:CONNECTOR_CALLBACK,response_type:'code',scope:config.scope,access_type:'offline',prompt:'consent',code_challenge:data.challenge,code_challenge_method:'S256',state});
   return response({url:'https://accounts.google.com/o/oauth2/v2/auth?'+params});
  }
  if(action==='finish'){
@@ -745,7 +753,7 @@ async function connectorAction(req,env,url,user){
   if(state.uid!==user.id||state.app!==app||state.exp<Date.now()||state.challenge!==challenge||await kv.get(key))return response({error:'Authorization expired or does not match this session.'},409);
   const token=await googleToken(env,{grant_type:'authorization_code',code:data.code,redirect_uri:CONNECTOR_CALLBACK,code_verifier:data.verifier},app);
   if(!scopeOK(token.scope,config.scope)||typeof token.refresh_token!=='string'||!token.refresh_token||token.refresh_token.length>8192)return response({error:'Read-only scope or refresh permission not granted.'},403);
-  await kv.put(key,await connectorSeal(env,{refresh:token.refresh_token},context));return response({connected:true});
+  try{await kv.put(key,await connectorSeal(env,{refresh:token.refresh_token},context))}catch{return response({error:'Could not securely save Google authorization in KV. Check KV write quota and binding, then reconnect.'},503)}return response({connected:true});
  }
  const stored=await kv.get(key);if(!stored)return action==='disconnect'?response({connected:false,revoked:true}):response({error:'Connect this Google app first.'},409);
  const token=await connectorOpen(env,stored,context);
@@ -757,7 +765,7 @@ async function connectorAction(req,env,url,user){
  // Never grant file content, modify, upload or delete access. Refresh only for explicit list requests.
  const fresh=await googleToken(env,{grant_type:'refresh_token',refresh_token:token.refresh},app);
  if(app!=='drive')return response(await googleMetadata(app,fresh.access_token));
- const r=await fetch('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q:'trashed = false',page_size:'30',fields:'nextPageToken,files(id,name,mimeType,modifiedTime)',orderBy:'modifiedTime desc'}),{headers:{Authorization:'Bearer '+fresh.access_token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ const r=await fetch('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q:'trashed = false',pageSize:'30',fields:'nextPageToken,files(id,name,mimeType,modifiedTime)',orderBy:'modifiedTime desc'}),{headers:{Authorization:'Bearer '+fresh.access_token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!r.ok)return response({error:'Drive metadata unavailable. Check permissions or reconnect.'},503);
  const result=await r.json();return response({files:(Array.isArray(result.files)?result.files:[]).slice(0,30).map(x=>({name:String(x.name||'').slice(0,200),mimeType:String(x.mimeType||'').slice(0,100),modifiedTime:String(x.modifiedTime||'').slice(0,40)})),partial:!!result.nextPageToken});
 }
@@ -807,7 +815,7 @@ async function aiRoute(req,env,url){
  try{
  const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
- if(url.pathname.startsWith('/api/ai/connector-'))return connectorAction(req,env,url,user).catch(()=>response({error:'Connector unavailable. Check configuration or reconnect.'},503));
+ if(url.pathname.startsWith('/api/ai/connector-'))return connectorAction(req,env,url,user).catch(e=>response({error:e instanceof GoogleConnectorError?e.message:'Connector unavailable. Check configuration or reconnect.'},503));
  if(url.pathname==='/api/ai/plugin-public'){
   if(Number(req.headers.get('Content-Length')||0)>2000)return response({error:'Invalid plugin request.'},413);
   const raw=await req.text();if(raw.length>2000)return response({error:'Invalid plugin request.'},413);
