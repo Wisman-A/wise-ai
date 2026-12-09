@@ -642,7 +642,7 @@ function websiteRequest(q,previous=false){
  if(previous&&/^(?:(?:naomba|tafadhali|sasa|please|nataka)\s+)*(?:badili(?:sha)?|ibadili(?:she)?|rekebisha|boresha|ongeza|ondoa|weka|iweke|ifanye|iwe|change|update|improve|add|remove|make it|redesign)\b/i.test(t)&&!/\b(?:picha|image|habari|news)\b/i.test(t))return '/website-edit '+t;
  return null;
 }
-function liveArtifactDocument(artifact){
+function liveArtifactDocument(artifact,interactive=false){
  // Parse into a detached template. Never mount generated markup in the WISE origin.
  const template=document.createElement('template');template.innerHTML=artifact.html;
  for(const el of template.content.querySelectorAll('meta,base,link,iframe,frame,frameset,object,embed,portal,fencedframe,svg,math,template,noscript,video,audio,source,track,img,picture'))el.remove();
@@ -650,23 +650,23 @@ function liveArtifactDocument(artifact){
   for(const attr of [...el.attributes]){
    const n=attr.name.toLowerCase();if(n.startsWith('on')||['src','srcset','href','action','formaction','target','ping','download','poster','background','data','srcdoc','xlink:href','attributionsrc','autofocus','is','http-equiv'].includes(n))el.removeAttribute(attr.name)
   }
-  if(el.tagName==='SCRIPT'&&el.getAttribute('type')&&!['text/javascript','application/javascript'].includes(el.getAttribute('type').toLowerCase()))el.remove();
+  if(el.tagName==='SCRIPT'&&(!interactive||(el.getAttribute('type')&&!['text/javascript','application/javascript'].includes(el.getAttribute('type').toLowerCase()))))el.remove();
  }
- const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; font-src 'none'; media-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
+ const policy="default-src 'none'; script-src "+(interactive?"'unsafe-inline'":"'none'")+"; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; font-src 'none'; media-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;margin:0}</style></head><body>'+template.innerHTML+'</body></html>';
 }
 function renderLiveArtifact(el,m,a){
  const card=document.createElement('section');card.className='live-artifact';
  const title=document.createElement('strong');title.textContent=a.title||'Website prototype';
- const note=document.createElement('small');note.textContent='Interactive frontend prototype · simulated data only. No real backend. Preview runs in an isolated frame; do not enter secrets.';
+ const note=document.createElement('small');note.textContent='Frontend prototype · simulated data only. Run preview to enable interactions. No real backend. Generated code is untrusted; do not enter secrets or personal data.';
  const controls=document.createElement('div');controls.className='live-artifact-actions';
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b};
- const frame=document.createElement('iframe');frame.title='WISE website preview';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';frame.hidden=true;
+ const frame=document.createElement('iframe');frame.title='WISE website preview';frame.setAttribute('sandbox','');frame.setAttribute('credentialless','');frame.referrerPolicy='no-referrer';frame.loading='lazy';frame.hidden=messages.filter(x=>x.role==='assistant'&&readLiveArtifact(x.content)).at(-1)?.id!==m.id;let running=false;if(!frame.hidden)frame.srcdoc=liveArtifactDocument(a,false);
  const code=document.createElement('pre');code.className='answer-code';code.textContent=a.html;code.hidden=true;
- const preview=btn('Run preview',()=>{if(frame.hidden){frame.srcdoc=liveArtifactDocument(a);frame.hidden=false;code.hidden=true;preview.textContent='Stop preview'}else{frame.removeAttribute('srcdoc');frame.hidden=true;preview.textContent='Run preview'}});
+ const preview=btn('Run preview',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=liveArtifactDocument(a,running);frame.hidden=false;code.hidden=true;preview.textContent=running?'Stop preview':'Run preview'});
  btn('Code',()=>{code.hidden=!code.hidden});
  btn('Edit',()=>{if(!session||busy||messages.filter(x=>x.role==='assistant').filter(x=>readLiveArtifact(x.content)).at(-1)?.id!==m.id){status('Open the latest website in this chat to edit it.');return}const p=$('prompt');p.value='/website-edit ';resizeComposer();p.focus();status('Describe your website changes.')});
- btn('Export HTML',()=>{const url=URL.createObjectURL(new Blob([a.html],{type:'text/html;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='wise-website.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ btn('Export HTML',()=>{status('Exported source may run outside preview restrictions. Review before opening or hosting.');const url=URL.createObjectURL(new Blob([a.html],{type:'text/html;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='wise-website.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  card.append(title,note,controls,frame,code);el.append(card);
 }
 function renderAnswer(el,text){const {body,sources,images}=splitWebSources(text);
