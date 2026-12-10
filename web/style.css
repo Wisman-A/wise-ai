@@ -328,3 +328,25 @@ html[data-theme=light] .main-bottom button[aria-current=page],html[data-theme=li
 #sideSettingsPanel .settings-options>button{display:flex;align-items:center;gap:12px;min-height:43px;text-align:left}
 #sideSettingsPanel .settings-options>button>.ui-icon{width:22px;height:22px;flex:0 0 22px;stroke-width:1.65}
 #sideSettingsPanel .settings-options>button>span{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+
+/* Shared provider workspace, based on the existing Google Drive cards. */
+#pluginDetail.drive-premium{box-sizing:border-box}
+#githubBrowser{min-width:0;margin:18px 0}
+#githubBrowser #connectLocation{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-weight:600;line-height:1.5}
+#githubBrowser #connectEntries,#pluginResults{display:grid;gap:8px;min-width:0}
+#githubBrowser .github-file-card{width:100%;text-align:left;color:var(--fg);justify-content:flex-start}
+#githubBrowser .github-file-card:disabled{opacity:.7}
+#githubBrowser .github-file-arrow{flex:none;color:var(--muted)}
+#githubBrowser .github-file-arrow .ui-icon{width:18px;height:18px}
+#githubQuick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(110px,1fr);gap:8px;overflow-x:auto;max-width:100%;padding:2px 1px 5px}
+#githubPublicPanel,.plugin-workspace-panel{border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:13px;margin:12px 0}
+#githubPublicPanel summary{font-size:14px;font-weight:600;cursor:pointer}
+#githubPublicPanel #connectLoad{margin-top:8px;border:1px solid var(--line);border-radius:12px;min-height:42px}
+#pluginDetail #pluginPublicSummary{margin:12px 0}
+#pluginDetail #pluginResults .plugin-result{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;text-decoration:none}
+#pluginDetail #pluginResults .drive-file-info small{white-space:normal;overflow-wrap:anywhere}
+#pluginDetail #pluginUnavailable{border:1px solid var(--line);border-radius:15px;padding:14px;background:var(--panel)}
+#pluginDetail #pluginQueryForm{margin:12px 0}
+#pluginDetail #pluginQueryRun{background:var(--fg);color:var(--bg);font-weight:600}
+#githubAccountBrowse:not([disabled]){background:var(--fg);color:var(--bg);font-weight:600}
+#pluginDetail #driveFiles .drive-file-card{min-width:0}
