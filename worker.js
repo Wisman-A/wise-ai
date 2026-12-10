@@ -655,11 +655,87 @@ async function githubTreeRead(config,path=''){const p=publicRepoInput({repo:conf
  const meta=await get(root);const branch=meta.default_branch;if(typeof branch!=='string'||!branch||branch.length>250)throw Error('GitHub default branch unavailable.');let tree=await get(root+'/git/trees/'+encodeURIComponent(branch));const parts=p.path?p.path.split('/'):[];if(parts.length>4)throw Error('GitHub folder nesting exceeds the current browser limit.');for(const part of parts){const entry=Array.isArray(tree.tree)&&tree.tree.find(x=>x.type==='tree'&&x.path===part&&/^[a-f0-9]{40,64}$/i.test(x.sha));if(!entry)throw Error('GitHub folder not found.');tree=await get(root+'/git/trees/'+entry.sha)}if(!Array.isArray(tree.tree))throw Error('GitHub directory metadata unavailable.');const entries=tree.tree.filter(x=>x&&['tree','blob'].includes(x.type)&&typeof x.path==='string'&&!x.path.includes('/')).filter(x=>{try{publicRepoInput({repo:p.repo,path:(p.path?p.path+'/':'')+x.path});return true}catch{return false}}).sort((x,y)=>(x.type==='tree'?0:1)-(y.type==='tree'?0:1)||x.path.localeCompare(y.path)).slice(0,80).map(x=>({name:x.path,path:(p.path?p.path+'/':'')+x.path,type:x.type==='tree'?'dir':'file',readable:x.type==='tree'}));return {kind:'directory',repo:p.repo,path:p.path,entries,partial:!!tree.truncated||tree.tree.length>80}}
 function githubPrivateConfig(env){const repo=String(env.WISE_GITHUB_REPOSITORY||'').trim(),token=String(env.WISE_GITHUB_READ_TOKEN||'').trim();try{publicRepoInput({repo,path:''})}catch{return null}return env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&env.WISE_CONNECTOR_KV&&/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token)?{repo,token}:null}
 async function githubFingerprint(config){return connectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(config.repo+'\n'+config.token))))}
-async function githubPrivateStatus(env,user){const config=githubPrivateConfig(env);if(!config)return {ready:false,connected:false};const mark=await env.WISE_CONNECTOR_KV.get('github:'+user.id);return {ready:true,connected:mark===await githubFingerprint(config),repo:config.repo}}
-async function githubPrivateAction(req,env,user){const raw=await req.text();if(raw.length>4000)return response({error:'Invalid GitHub request'},400);const data=JSON.parse(raw),action=data.action;const config=githubPrivateConfig(env);if(action==='status')return response(await githubPrivateStatus(env,user));if(action==='disconnect'){if(data.confirm!==true)return response({error:'Confirm disconnect'},400);if(env.WISE_CONNECTOR_KV)await env.WISE_CONNECTOR_KV.delete('github:'+user.id);return response({connected:false})}if(!config)return response({error:'GitHub setup required: configure a fine-grained read-only token and selected repository in Cloudflare.'},503);
- if(action==='connect'){if(data.confirm!==true)return response({error:'Confirm read-only connection'},400);const result=await githubTreeRead(config);if(result.kind!=='directory')throw Error('GitHub repository not accessible.');await env.WISE_CONNECTOR_KV.put('github:'+user.id,await githubFingerprint(config));return response({ready:true,connected:true,repo:config.repo})}
- if(action==='browse'){if(!(await githubPrivateStatus(env,user)).connected)return response({error:'Connect the configured GitHub repository first.'},409);if(typeof data.repo!=='string'||data.repo.toLowerCase()!==config.repo.toLowerCase())return response({error:'Only the configured repository is allowed.'},403);return response(await githubTreeRead(config,data.path??''))}
- return response({error:'Unknown GitHub action'},400)
+const GITHUB_CALLBACK='https://wise-ai.wismanangelo.workers.dev/api/connect/github/callback';
+function githubAppConfig(env){
+ const repo=String(env.WISE_GITHUB_REPOSITORY||'').trim(),id=String(env.WISE_GITHUB_APP_CLIENT_ID||'').trim(),secret=String(env.WISE_GITHUB_APP_CLIENT_SECRET||'').trim();
+ try{publicRepoInput({repo,path:''})}catch{return null}
+ return env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&env.WISE_CONNECTOR_KV&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')&&/^Iv1\.[a-zA-Z0-9]+$|^Ov23[a-zA-Z0-9]+$/.test(id)&&secret.length>=20?{repo,id,secret}:null;
+}
+const githubOAuthKey=user=>'github-app:'+user.id;
+const githubOAuthContext=user=>'wise-github-app:'+user.id;
+async function githubOAuthExchange(config,fields){
+ const r=await fetch('https://github.com/login/oauth/access_token',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.id,client_secret:config.secret,...fields}),redirect:'error',signal:AbortSignal.timeout(10000)});
+ const d=await r.json();
+ if(!r.ok||d.error||!/^ghu_[A-Za-z0-9_]+$/.test(d.access_token||'')||!/^ghr_[A-Za-z0-9_]+$/.test(d.refresh_token||'')||!Number.isFinite(Number(d.expires_in))||Number(d.expires_in)<=0||Number(d.expires_in)>86400||String(d.scope||'').trim())throw Error('GitHub App authorization failed. Check expiring user tokens and app permissions.');
+ return {access:d.access_token,refresh:d.refresh_token,expires:Date.now()+Number(d.expires_in)*1000,repo:config.repo,client:config.id};
+}
+async function githubOAuthStored(env,user,config){
+ const raw=await env.WISE_CONNECTOR_KV.get(githubOAuthKey(user));if(!raw)return null;
+ const d=await connectorOpen(env,raw,githubOAuthContext(user));
+ if(d.repo!==config.repo||d.client!==config.id)throw Error('GitHub App configuration changed. Disconnect and reconnect.');
+ return d;
+}
+const githubRefreshInFlight=new Map();
+async function githubOAuthAccess(env,user,config){
+ const d=await githubOAuthStored(env,user,config);if(!d)throw Error('GitHub App is not connected.');
+ if(d.expires>Date.now()+60000)return {repo:config.repo,token:d.access};
+ const key=githubOAuthKey(user);if(githubRefreshInFlight.has(key))return githubRefreshInFlight.get(key);
+ const task=(async()=>{const fresh=await githubOAuthExchange(config,{grant_type:'refresh_token',refresh_token:d.refresh});await env.WISE_CONNECTOR_KV.put(key,await connectorSeal(env,fresh,githubOAuthContext(user)));return {repo:config.repo,token:fresh.access}})();
+ githubRefreshInFlight.set(key,task);try{return await task}finally{githubRefreshInFlight.delete(key)}
+}
+async function githubPrivateStatus(env,user){
+ const app=githubAppConfig(env),legacy=githubPrivateConfig(env);
+ if(app&&await env.WISE_CONNECTOR_KV.get(githubOAuthKey(user)))return {ready:true,connected:true,repo:app.repo,mode:'oauth'};
+ if(legacy){const mark=await env.WISE_CONNECTOR_KV.get('github:'+user.id);if(mark===await githubFingerprint(legacy))return {ready:true,connected:true,repo:legacy.repo,mode:'token'}}
+ if(app)return {ready:true,connected:false,repo:app.repo,mode:'oauth'};
+ return legacy?{ready:true,connected:false,repo:legacy.repo,mode:'token'}:{ready:false,connected:false};
+}
+async function githubReadConfig(env,user){
+ const s=await githubPrivateStatus(env,user);if(!s.connected)throw Error('GitHub connection required.');
+ return s.mode==='oauth'?githubOAuthAccess(env,user,githubAppConfig(env)):githubPrivateConfig(env);
+}
+async function githubPrivateAction(req,env,user){
+ const raw=await req.text();if(raw.length>12000)return response({error:'Invalid GitHub request'},400);let data;try{data=JSON.parse(raw)}catch{return response({error:'Invalid GitHub request'},400)}
+ const action=data?.action,app=githubAppConfig(env),legacy=githubPrivateConfig(env);
+ if(action==='status')return response(await githubPrivateStatus(env,user));
+ if(action==='disconnect'){
+  if(data.confirm!==true)return response({error:'Confirm disconnect'},400);
+  if(githubRefreshInFlight.has(githubOAuthKey(user)))return response({error:'GitHub connection busy. Try again.'},409);
+  if(env.WISE_CONNECTOR_KV){await env.WISE_CONNECTOR_KV.delete(githubOAuthKey(user));await env.WISE_CONNECTOR_KV.delete('github:'+user.id)}
+  return response({connected:false});
+ }
+ if(action==='start'){
+  if(!app||new URL(req.url).origin!==new URL(GITHUB_CALLBACK).origin)return response({error:'GitHub App setup required.'},503);
+  if(data.confirm!==true||!/^[A-Za-z0-9_-]{43}$/.test(data.challenge||''))return response({error:'Confirm read-only GitHub App access'},400);
+  if((await githubPrivateStatus(env,user)).connected)return response({error:'Disconnect existing GitHub connection first.'},409);
+  const state=await connectorSeal(env,{uid:user.id,client:app.id,repo:app.repo,challenge:data.challenge,exp:Date.now()+600000},'wise-github-oauth-state');
+  const params=new URLSearchParams({client_id:app.id,redirect_uri:GITHUB_CALLBACK,state,code_challenge:data.challenge,code_challenge_method:'S256'});
+  return response({url:'https://github.com/login/oauth/authorize?'+params});
+ }
+ if(action==='finish'){
+  if(!app||new URL(req.url).origin!==new URL(GITHUB_CALLBACK).origin)return response({error:'GitHub App setup required.'},503);
+  if(typeof data.code!=='string'||!data.code||data.code.length>2000||! /^[A-Za-z0-9_-]{43,128}$/.test(data.verifier||''))return response({error:'Invalid GitHub authorization'},400);
+  let s;try{s=await connectorOpen(env,data.state,'wise-github-oauth-state')}catch{return response({error:'Invalid GitHub authorization state'},400)}
+  const challenge=connectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.verifier))));
+  if(s.uid!==user.id||s.client!==app.id||s.repo!==app.repo||s.exp<Date.now()||s.challenge!==challenge||(await githubPrivateStatus(env,user)).connected)return response({error:'GitHub authorization expired or mismatched'},409);
+  const token=await githubOAuthExchange(app,{code:data.code,redirect_uri:GITHUB_CALLBACK,code_verifier:data.verifier});
+  const tree=await githubTreeRead({repo:app.repo,token:token.access});
+  if(tree.kind!=='directory')throw Error('GitHub selected repository not accessible. Install the registered GitHub App on the selected repository first.');
+  await env.WISE_CONNECTOR_KV.put(githubOAuthKey(user),await connectorSeal(env,token,githubOAuthContext(user)));
+  return response({ready:true,connected:true,repo:app.repo,mode:'oauth'});
+ }
+ if(action==='connect'){
+  if(!legacy||app)return response({error:'GitHub App authorization required, or configure the legacy token.'},503);
+  if(data.confirm!==true)return response({error:'Confirm read-only connection'},400);
+  const result=await githubTreeRead(legacy);if(result.kind!=='directory')throw Error('GitHub repository not accessible.');
+  await env.WISE_CONNECTOR_KV.put('github:'+user.id,await githubFingerprint(legacy));return response({ready:true,connected:true,repo:legacy.repo,mode:'token'});
+ }
+ if(action==='browse'){
+  const config=await githubReadConfig(env,user);
+  if(typeof data.repo!=='string'||data.repo.toLowerCase()!==config.repo.toLowerCase())return response({error:'Only the configured repository is allowed.'},403);
+  return response(await githubTreeRead(config,data.path??''));
+ }
+ return response({error:'Unknown GitHub action'},400);
 }
 async function pluginConnectionStates(env,user,origin){const states={};await Promise.all(Object.keys(GOOGLE_CONNECTORS).map(async app=>{try{const ready=connectorReady(env,origin,app);states[app]={ready,connected:ready&&!!await env.WISE_CONNECTOR_KV.get(app+':'+user.id)}}catch{states[app]={unknown:true}}}));try{const s=await githubPrivateStatus(env,user);states.github={ready:s.ready,connected:s.connected}}catch{states.github={unknown:true}}states.youtube={ready:youtubeReady(env),connected:false};return states}
 
@@ -679,7 +755,7 @@ async function pluginHealth(env,user,origin){
   if(!state.connected){result[app]={status:'not_connected'};return}
   try{
    if(app==='github'){
-    const config=githubPrivateConfig(env);
+    const config=await githubReadConfig(env,user);
     if(!config)throw Error('Configuration changed');
     await githubTreeRead(config);
    }else{
@@ -696,7 +772,7 @@ async function pluginHealth(env,user,origin){
 
 function publicPluginChatInput(text){const m=String(text).match(/^\/plugin\s+(github|gitlab|wikipedia|openlibrary|pypi|youtube)\s+([^\n]{1,160})$/i);return m?{app:m[1].toLowerCase(),query:m[2].trim(),language:'sw'}:null}
 async function publicPluginChatAnswer(env,user,text,origin){if(/^\/plugins\s*$/i.test(text)){const s=await pluginConnectionStates(env,user,origin);return {content:'**WISE AI · Plugins**\n'+Object.entries(s).map(([id,x])=>'- '+id+': '+(x.unknown?'Status unavailable':x.connected?'Connected (saved authorization; live access checked on use)':x.ready?(id==='youtube'?'Public video search ready':'Ready to connect'):id==='github'?'Public access; private setup required':'Setup required')).join('\n')+'\n\nPublic tools: GitHub, GitLab, Wikipedia, Open Library, PyPI, Binance, DEX Screener and Frankfurter. YouTube public video search is available when its API key is configured. Other directory apps require separate integrations.',model:'WISE Plugins'}}
- const input=publicPluginChatInput(text);if(!input)throw Error('Use /plugin github owner/repo, /plugin wikipedia topic, /plugin openlibrary title, /plugin pypi package /plugin gitlab project or /plugin youtube topic.');if(input.app==='github'){const repo=input.query.replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'');publicRepoInput({repo,path:''});const cfg=githubPrivateConfig(env);if(cfg&&repo.toLowerCase()===cfg.repo.toLowerCase())return {content:'This repository is configured for private access. Open Plugins → GitHub → Connect / Browse repository. Private repository metadata is not copied into AI chat.',model:'WISE GitHub'};let data;try{data=await publicRepoRead({repo,path:''})}catch(e){return {content:'GitHub: '+(String(e.message).startsWith('Public repository')?'Repository not found publicly. If private, configure the selected-repository connection in Plugins.':String(e.message).startsWith('GitHub')?e.message:'Public repository could not be read.'),model:'WISE GitHub'}}return {content:'**'+repo+' · Public repository**\n'+data.entries.slice(0,25).map(x=>'- '+(x.type==='dir'?'Folder: ':'File: ')+x.name).join('\n')+'\n\nRead only · '+(data.entries.length>25||data.partial?'Partial listing. ':'')+'Open Plugins → GitHub to browse supported public source files.\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:[{title:repo,url:'https://github.com/'+repo}],images:[]}),model:'WISE GitHub'}}
+ const input=publicPluginChatInput(text);if(!input)throw Error('Use /plugin github owner/repo, /plugin wikipedia topic, /plugin openlibrary title, /plugin pypi package /plugin gitlab project or /plugin youtube topic.');if(input.app==='github'){const repo=input.query.replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'');publicRepoInput({repo,path:''});const cfg=githubAppConfig(env)||githubPrivateConfig(env);if(cfg&&repo.toLowerCase()===cfg.repo.toLowerCase())return {content:'This repository is configured for private access. Open Plugins → GitHub → Connect / Browse repository. Private repository metadata is not copied into AI chat.',model:'WISE GitHub'};let data;try{data=await publicRepoRead({repo,path:''})}catch(e){return {content:'GitHub: '+(String(e.message).startsWith('Public repository')?'Repository not found publicly. If private, configure the selected-repository connection in Plugins.':String(e.message).startsWith('GitHub')?e.message:'Public repository could not be read.'),model:'WISE GitHub'}}return {content:'**'+repo+' · Public repository**\n'+data.entries.slice(0,25).map(x=>'- '+(x.type==='dir'?'Folder: ':'File: ')+x.name).join('\n')+'\n\nRead only · '+(data.entries.length>25||data.partial?'Partial listing. ':'')+'Open Plugins → GitHub to browse supported public source files.\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:[{title:repo,url:'https://github.com/'+repo}],images:[]}),model:'WISE GitHub'}}
  const data=await readPublicPlugin(input,env),items=data.items||[];return {content:items.length?'**'+input.app+' · Public results**\n'+items.map((x,i)=>'**'+x.title+'**\n'+x.description+' ['+(i+1)+']').join('\n\n')+'\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:items.map(x=>({title:x.title,url:x.url})),images:[]}):'No public results found.',model:'WISE Public Plugins'}
 }
 
@@ -819,10 +895,10 @@ async function connectorAction(req,env,url,user){
  if(!r.ok)return response({error:'Drive metadata unavailable. Check permissions or reconnect.'},503);
  const result=await r.json();return response({files:(Array.isArray(result.files)?result.files:[]).slice(0,30).map(x=>({name:String(x.name||'').slice(0,200),mimeType:String(x.mimeType||'').slice(0,100),modifiedTime:String(x.modifiedTime||'').slice(0,40)})),partial:!!result.nextPageToken});
 }
-function connectorCallback(req,url){
+function connectorCallback(req,url,provider='google'){
  if(req.method!=='GET'||url.origin!==CONNECTOR_ORIGIN)return new Response('Invalid callback',{status:400});
  // No external resources or tokens on this page. Return code to same-tab session storage.
- const script="try{const p=new URLSearchParams(location.search);sessionStorage.setItem('wise-google-return',JSON.stringify({code:p.get('code'),state:p.get('state'),error:p.get('error')}));location.replace('/')}catch{document.body.textContent='Unable to return authorization. Reopen WISE AI and reconnect.'}";
+ const script="try{const p=new URLSearchParams(location.search);sessionStorage.setItem('wise-"+provider+"-return',JSON.stringify({code:p.get('code'),state:p.get('state'),error:p.get('error')}));location.replace('/')}catch{document.body.textContent='Unable to return authorization. Reopen WISE AI and reconnect.'}";
  const nonce=connectorB64(crypto.getRandomValues(new Uint8Array(18)));
  return new Response('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><body>Returning to WISE AI…<script nonce="'+nonce+'">'+script+'</script>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; base-uri 'none'; frame-ancestors 'none'"}});
 }
@@ -1049,7 +1125,7 @@ async function aiRoute(req,env,url){
 }
 
 export default {async fetch(req,env){
-const url=new URL(req.url);if(url.pathname==='/api/connect/google/callback')return connectorCallback(req,url);if(url.pathname.startsWith('/api/ai/'))return aiRoute(req,env,url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
+const url=new URL(req.url);if(url.pathname==='/api/connect/google/callback')return connectorCallback(req,url);if(url.pathname==='/api/connect/github/callback')return connectorCallback(req,url,'github');if(url.pathname.startsWith('/api/ai/'))return aiRoute(req,env,url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
 if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
 const action=url.pathname.split('/').pop();if(!['login','refresh','logout'].includes(action))return response({error:'Not found'},404);
 try{
