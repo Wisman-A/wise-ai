@@ -662,6 +662,38 @@ async function githubPrivateAction(req,env,user){const raw=await req.text();if(r
  return response({error:'Unknown GitHub action'},400)
 }
 async function pluginConnectionStates(env,user,origin){const states={};await Promise.all(Object.keys(GOOGLE_CONNECTORS).map(async app=>{try{const ready=connectorReady(env,origin,app);states[app]={ready,connected:ready&&!!await env.WISE_CONNECTOR_KV.get(app+':'+user.id)}}catch{states[app]={unknown:true}}}));try{const s=await githubPrivateStatus(env,user);states.github={ready:s.ready,connected:s.connected}}catch{states.github={unknown:true}}states.youtube={ready:youtubeReady(env),connected:false};return states}
+
+/* Explicit owner-only batch check; no provider content is returned, stored or sent to AI. */
+async function pluginHealth(env,user,origin){
+ const states=await pluginConnectionStates(env,user,origin);
+ const result={};
+ const probes={
+  drive:'https://www.googleapis.com/drive/v3/files?pageSize=1&fields=nextPageToken',
+  gmail:'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&fields=nextPageToken',
+  calendar:'https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1&fields=nextPageToken'
+ };
+ await Promise.all(Object.entries(states).map(async ([app,state])=>{
+  if(state.unknown){result[app]={status:'unavailable'};return}
+  if(!state.ready){result[app]={status:'setup_required'};return}
+  if(app==='youtube'){result[app]={status:'configured_not_tested'};return}
+  if(!state.connected){result[app]={status:'not_connected'};return}
+  try{
+   if(app==='github'){
+    const config=githubPrivateConfig(env);
+    if(!config)throw Error('Configuration changed');
+    await githubTreeRead(config);
+   }else{
+    const saved=await env.WISE_CONNECTOR_KV.get(app+':'+user.id);
+    const token=await connectorOpen(env,saved,'wise-'+app+'-token:'+user.id);
+    const fresh=await googleToken(env,{grant_type:'refresh_token',refresh_token:token.refresh},app);
+    await googleRead(probes[app],fresh.access_token);
+   }
+   result[app]={status:'verified'};
+  }catch{result[app]={status:'check_failed'}}
+ }));
+ return {checkedAt:new Date().toISOString(),apps:result};
+}
+
 function publicPluginChatInput(text){const m=String(text).match(/^\/plugin\s+(github|gitlab|wikipedia|openlibrary|pypi|youtube)\s+([^\n]{1,160})$/i);return m?{app:m[1].toLowerCase(),query:m[2].trim(),language:'sw'}:null}
 async function publicPluginChatAnswer(env,user,text,origin){if(/^\/plugins\s*$/i.test(text)){const s=await pluginConnectionStates(env,user,origin);return {content:'**WISE AI · Plugins**\n'+Object.entries(s).map(([id,x])=>'- '+id+': '+(x.unknown?'Status unavailable':x.connected?'Connected (saved authorization; live access checked on use)':x.ready?(id==='youtube'?'Public video search ready':'Ready to connect'):id==='github'?'Public access; private setup required':'Setup required')).join('\n')+'\n\nPublic tools: GitHub, GitLab, Wikipedia, Open Library, PyPI, Binance, DEX Screener and Frankfurter. YouTube public video search is available when its API key is configured. Other directory apps require separate integrations.',model:'WISE Plugins'}}
  const input=publicPluginChatInput(text);if(!input)throw Error('Use /plugin github owner/repo, /plugin wikipedia topic, /plugin openlibrary title, /plugin pypi package /plugin gitlab project or /plugin youtube topic.');if(input.app==='github'){const repo=input.query.replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'');publicRepoInput({repo,path:''});const cfg=githubPrivateConfig(env);if(cfg&&repo.toLowerCase()===cfg.repo.toLowerCase())return {content:'This repository is configured for private access. Open Plugins → GitHub → Connect / Browse repository. Private repository metadata is not copied into AI chat.',model:'WISE GitHub'};let data;try{data=await publicRepoRead({repo,path:''})}catch(e){return {content:'GitHub: '+(String(e.message).startsWith('Public repository')?'Repository not found publicly. If private, configure the selected-repository connection in Plugins.':String(e.message).startsWith('GitHub')?e.message:'Public repository could not be read.'),model:'WISE GitHub'}}return {content:'**'+repo+' · Public repository**\n'+data.entries.slice(0,25).map(x=>'- '+(x.type==='dir'?'Folder: ':'File: ')+x.name).join('\n')+'\n\nRead only · '+(data.entries.length>25||data.partial?'Partial listing. ':'')+'Open Plugins → GitHub to browse supported public source files.\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:[{title:repo,url:'https://github.com/'+repo}],images:[]}),model:'WISE GitHub'}}
@@ -847,6 +879,13 @@ async function aiRoute(req,env,url){
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
  if(url.pathname.startsWith('/api/ai/connector-'))return connectorAction(req,env,url,user).catch(e=>response({error:e instanceof GoogleConnectorError?e.message:'Connector unavailable. Check configuration or reconnect.'},503));
  if(url.pathname==='/api/ai/plugins-status')return response(await pluginConnectionStates(env,user,url.origin));
+ if(url.pathname==='/api/ai/plugins-health'){
+  if(Number(req.headers.get('Content-Length')||0)>1000)return response({error:'Invalid request'},413);
+  const raw=await req.text();if(raw.length>1000)return response({error:'Invalid request'},413);
+  let data;try{data=JSON.parse(raw)}catch{return response({error:'Invalid request'},400)}
+  if(data?.confirm!==true)return response({error:'Confirm the read-only connection check.'},400);
+  return response(await pluginHealth(env,user,url.origin));
+ }
  if(url.pathname==='/api/ai/github-private')return githubPrivateAction(req,env,user).catch(e=>response({error:/^(GitHub|Public repository|Unsupported)/.test(String(e.message))?e.message:'GitHub connection unavailable. Check token, selected repository and KV.'},503));
  if(url.pathname==='/api/ai/plugin-public'){
   if(Number(req.headers.get('Content-Length')||0)>2000)return response({error:'Invalid plugin request.'},413);
