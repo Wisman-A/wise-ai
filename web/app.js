@@ -55,6 +55,8 @@ function visualCuriosity(text){
 function webIntent(text){
  const q=text.trim().replace(/^\/search\s+/i,'');
  if(/^\/(?:search|research)\s/i.test(text))return true;
+ // A bare product type is conversational context, not a website name.
+ if(/^(?:(?:naomba|tafadhali|please|nipe|show me)\s+)*(?:web\s+app(?:lication)?|website|web\s*site|tovuti|app|application|link|kiungo)(?:\s+(?:yangu|hii|hiyo|ya|za|my|this|that|of|for|official|rasmi))*[?.!]*$/i.test(q))return false;
  if(/\b(bila (internet|kutafuta)|offline|without (web|search)|do not search|usitafute)\b/i.test(q))return false;
  if(/\b(tengeneza|nitengenezee|chora|buni|design|generate|create|edit|rekebisha|badilisha|hariri)\b/i.test(q)&&/\b(picha|image|photo|logo|flyer|poster)\b/i.test(q))return false;
  if(/^(?:(?:naomba|tafadhali|please)\s+)?(?:tafuta|nitafutie|search(?: for)?|look up|browse|research|fanya utafiti|chunguza mtandaoni)\s+\S/i.test(q))return true;
