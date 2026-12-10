@@ -486,6 +486,25 @@ async function projectBuilderTask(ai,input){
  if(!raw||raw.startsWith('<think>')||routed.result?.choices?.[0]?.finish_reason==='length'||routed.result?.finish_reason==='length')throw Error('Incomplete project proposal. Existing files unchanged.');
  return {...parseProjectProposal(raw,existing),model:routed.model};
 }
+const PROJECT_ARTIFACT_MARK='[WISE_PROJECT_ARTIFACT_V1]';
+function readProjectArtifact(content){
+ if(typeof content!=='string'||!content.startsWith(PROJECT_ARTIFACT_MARK))return null;
+ try{const x=JSON.parse(content.slice(PROJECT_ARTIFACT_MARK.length));if(typeof x.summary!=='string'||x.summary.length>2000)return null;return {summary:x.summary,files:validateProjectFiles(x.files)}}catch{return null}
+}
+function fullStackTask(rows){
+ const q=String(rows[0]?.content||'').trim().replace(/^(?:Nimechagua:|I choose:)\s*/i,'');
+ const explicit=q.match(/^\/project\s+([\s\S]+)$/i);
+ if(explicit)return {task:explicit[1].trim()};
+ const bare=/^full[-\s]*stack(?:\s+(?:web\s*app|website|application))?[.!?]*$/i.test(q);
+ const build=/\b(?:build|create|develop|make|generate|tengeneza|nitengenezee|jenga|nijengee|unda|nataka)\b/i;
+ if(!bare){if(build.test(q)&&/\bfull[-\s]*stack\b/i.test(q)&&!/\b(?:how to|jinsi ya|what is|explain|ni nini)\b/i.test(q))return {task:q};return null}
+ const previous=rows[1];
+ const offered=previous?.role==='assistant'&&/\bfull[-\s]*stack\b/i.test(previous.content||'')&&/\b(?:choose|select|pick|which|prefer|chagua|unataka|ungependa)\b|\?/i.test(previous.content||'');
+ if(!offered)return {task:null};
+ const earlier=rows.slice(2,8).filter(r=>r.role==='user'&&typeof r.content==='string'&&r.content.length<=2000&&!/^\/(?:search|research|agent|image|visual)\b/i.test(r.content)&&!/^\s*(?:web\s*app|website|app|full[-\s]*stack|yes|no|sawa|ok|frontend|backend|ndio|ndiyo)[.!?\s]*$/i.test(r.content)).slice(0,3).reverse();
+ if(!earlier.length)return {task:null};
+ return {task:'Build a full-stack starter for the following user requirements, preserving the requested purpose. Do not invent unrelated app requirements.\n'+earlier.map(r=>r.content).join('\n')};
+}
 const ARTIFACT_MARK='[WISE_LIVE_ARTIFACT_V1]';
 function parseLiveArtifact(content){
  if(typeof content!=='string'||!content.startsWith(ARTIFACT_MARK))return null;
@@ -563,7 +582,7 @@ function wiseHistory(rows){
  let budget=16000;const history=[];
  for(const row of rows){
   if(!['user','assistant'].includes(row.role)||typeof row.content!=='string')continue;
-  let content=row.role==='assistant'?(parseLiveArtifact(row.content)?'[Website prototype: '+parseLiveArtifact(row.content).title+']':row.content.replace(/\n\[WISE_WEB_SOURCES\][\s\S]*$/,'')):row.content;
+  let content=row.role==='assistant'?(readProjectArtifact(row.content)?'[Project starter: '+readProjectArtifact(row.content).summary.slice(0,400)+']':parseLiveArtifact(row.content)?'[Website prototype: '+parseLiveArtifact(row.content).title+']':row.content.replace(/\n\[WISE_WEB_SOURCES\][\s\S]*$/,'')):row.content;
   if(!content.trim())continue;
   if(content.length>budget){if(budget<350)break;content=content.slice(0,budget-40)+'\n[Earlier content shortened.]'}
   history.unshift({role:row.role,content});budget-=content.length;if(budget<350)break;
@@ -938,6 +957,21 @@ async function aiRoute(req,env,url){
   let output;try{output=await publicPluginChatAnswer(env,user,rows[0].content,url.origin)}catch(e){return response({error:/^(Use |No public|Provider|Public provider|Enter |GitHub)/.test(String(e.message))?e.message:'Plugin request unavailable.'},503)}
   const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?output:{user_id:user.id,chat_id:chatId,role:'assistant',...output}),signal:AbortSignal.timeout(15000)});
   if(!saved.ok)return response({error:'Plugin result could not be saved.'},503);const list=await saved.json();if(!list?.[0]?.id)return response({error:'Plugin result could not be saved.'},503);return response({message:list[0],model:output.model});
+ }
+ const stack=fullStackTask(rows);
+ if(stack){
+  let output;
+  if(!stack.task){const sw=rows.slice(0,5).some(r=>r.role==='user'&&/\b(?:nataka|naomba|tengeneza|nipe|nifanyie|yangu)\b/i.test(r.content||''));output={content:sw?'Unataka full-stack app ya kufanya kazi gani?':'What should your full-stack app do?',model:'WISE Project Builder'};}
+  else{
+   if(stack.task.length>3000)return response({error:'Project request exceeds 3,000 characters.'},400);
+   try{const proposal=await projectBuilderTask(env.AI,{action:'create',task:stack.task+'\nReturn a compact starter with complete frontend and backend files, a README and no real credentials. Keep the complete JSON under 15,000 characters.',files:[]});
+    const content=PROJECT_ARTIFACT_MARK+JSON.stringify({summary:proposal.summary,files:proposal.files});
+    if(content.length>16000)throw Error('Project exceeds chat storage limit. Use Project Builder for larger projects.');
+    output={content,model:'WISE Project Builder · '+proposal.model};
+   }catch(e){return response({error:/quota|429|neuron/i.test(String(e.message))?'AI quota reached.':/storage limit/.test(String(e.message))?e.message:'Project generation incomplete. No partial files saved; retry or use Project Builder.'},503)}
+  }
+  const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?output:{user_id:user.id,chat_id:chatId,role:'assistant',...output}),signal:AbortSignal.timeout(15000)});
+  if(!saved.ok)return response({error:'Project reply could not be saved.'},503);const list=await saved.json();if(!list?.[0]?.id)return response({error:'Project reply could not be saved.'},503);return response({message:list[0],model:output.model});
  }
  const artifactMatch=rows[0].content.match(/^\/(website|website-edit)\s+([\s\S]+)$/i);
  if(/^\/website(?:-edit)?\b/i.test(rows[0].content)){
