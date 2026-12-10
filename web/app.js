@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.59';
+const APP_VERSION='0.8.60';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1381,6 +1381,48 @@ const TOOL_SHOWCASES={
  'WISE Academy':{photo:showcasePhoto(6283212),tone:'#e5c879',ready:false,headline:'Knowledge, one step at a time.',description:'Concept for structured learning journeys. Dedicated lessons and progress tracking are not connected.',scenes:[['Explore','Choose a subject.'],['Practice','Imagine guided exercises.'],['Progress','Concept for tracking learning.']]},
  'Customize':{photo:showcasePhoto(32489243),tone:'#bd9df2',ready:true,headline:'Make WISE feel like yours.',description:'Adjust the existing appearance and voice preferences for your workspace.',scenes:[['Appearance','Choose your theme.'],['Voice','Review available voice options.'],['Personalize','Keep the experience comfortable.']]}
 };
+/* Curated local action demos. No AI calls, real accounts, publishing or external actions. */
+const TOOL_ACTION_DEMOS=Object.freeze({
+ 'Images':{label:'IMAGE STUDIO',prompt:'Create a cinematic mountain campaign.',phases:['Write prompt','Generate image','Compare result'],files:[]},
+ 'Videos':{label:'UGC STORYBOARD',prompt:'A 15-second creator product commercial.',phases:['Plan the shots','Edit timeline','Review storyboard'],files:[]},
+ 'Developer Workspace':{label:'CODE WORKSPACE',prompt:'Build a responsive product card.',phases:['Write request','Edit source','Inspect result'],files:[['index.html','<article class="product">\n  <h2>Studio One</h2>\n  <button>Explore</button>\n</article>'],['style.css','.product {\n  display: grid;\n  gap: 12px;\n  border-radius: 20px;\n}'],['app.js','// Example UI interaction\nbutton.onclick = () => {\n  button.textContent = "Selected";\n};']]},
+ 'Project Builder':{label:'PROJECT BUILDER',prompt:'Build a premium coffee shop website.',phases:['Describe idea','Create files','Try frontend'],files:[['index.html','Responsive storefront'],['style.css','Layout and animation'],['app.js','Sample cart interaction'],['README.md','Project instructions']]},
+ 'WISE Hosting':{label:'HOSTING WORKFLOW',prompt:'Prepare the sample coffee website.',phases:['Choose project','Prepare deployment','Inspect example link'],files:[]},
+ 'Deep Research':{label:'RESEARCH WORKSPACE',prompt:'How can a small café reduce food waste?',phases:['Ask question','Compare evidence','Review sample report'],files:[]}
+});
+function renderToolActionDemo(panel,name,phase,advance,replay,photoURL){
+ const c=TOOL_ACTION_DEMOS[name];if(!c)return;
+ panel.replaceChildren();panel.dataset.phase=String(phase);panel.dataset.tool=name;
+ const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
+ const button=(label,fn,cls='wise-demo-button')=>{const b=el('button',cls,label);b.type='button';b.onclick=fn;return b};
+ const row=(label,value)=>{const n=el('div','wise-demo-row');n.append(el('span','',label),el('strong','',value));return n};
+ const top=el('div','wise-demo-top');const dots=el('span','wise-demo-lights','•••');top.append(dots,el('small','',c.label),el('small','wise-demo-example','SIMULATION'));panel.append(top);
+ const body=el('div','wise-demo-body');panel.append(body);
+ const prompt=()=>{body.append(el('span','wise-demo-label','Example prompt'),el('div','wise-demo-prompt wise-demo-typing',c.prompt));};
+ const progress=(label,percent)=>{const bar=el('div','wise-demo-progress');bar.setAttribute('aria-label',label);const fill=el('span','wise-demo-fill');fill.style.setProperty('--demo-progress',percent+'%');bar.append(fill);body.append(row(label,percent+'%'),bar);};
+ const photo=(cls)=>{const img=el('img',cls);img.alt='Illustrative stock photo';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=photoURL;return img};
+ const fileRows=()=>{for(const f of c.files)body.append(row(f[0],f[1].includes('\n')?'Source':f[1]));};
+ if(phase===0){prompt();body.append(row('Mode','Example only'));if(name==='Videos')body.append(row('Format','UGC · 15 sec'));if(name==='Images')body.append(row('Style','Cinematic campaign'));}
+ else if(name==='Images'){
+  if(phase===1){const art=el('div','wise-demo-image wise-demo-generating');art.append(photo('wise-demo-image-photo'),el('span','wise-demo-scan'));body.append(art);progress('Illustrative generation',72);}
+  else{const art=el('div','wise-demo-image wise-demo-compare');const before=photo('wise-demo-image-photo wise-demo-before'),after=photo('wise-demo-image-photo wise-demo-after');art.append(before,after);art.style.setProperty('--compare','50%');const slider=el('input','wise-demo-slider');slider.type='range';slider.min='0';slider.max='100';slider.value='50';slider.setAttribute('aria-label','Compare sample photo treatment');slider.oninput=()=>art.style.setProperty('--compare',slider.value+'%');body.append(art,row('Before / after','Drag to compare'),slider);}
+ }else if(name==='Videos'){
+  if(phase===1){const track=el('div','wise-demo-shots');for(const [i,label] of ['Hook','Product','Call to action'].entries()){const card=el('div','wise-demo-shot');card.append(photo('wise-demo-shot-photo'),el('span','',String(i+1)+' · '+label));track.append(card)}body.append(track);progress('Sample edit sequence',66);}
+  else{const shot=el('div','wise-demo-video');shot.append(photo('wise-demo-image-photo'));const caption=el('span','wise-demo-subtitle','01 · Introduce the product');shot.append(caption);const seek=el('input','wise-demo-slider');seek.type='range';seek.min='0';seek.max='14';seek.value='0';seek.setAttribute('aria-label','Storyboard timeline');seek.oninput=()=>{const i=Number(seek.value);caption.textContent=i<5?'01 · Introduce the product':i<10?'02 · Show the benefit':'03 · Call to action';shot.dataset.shot=String(Math.floor(i/5));};body.append(shot,row('Storyboard scrub','0–15 seconds'),seek);}
+ }else if(name==='Developer Workspace'){
+  const tabs=el('div','wise-demo-tabs'),code=el('pre','wise-demo-code');let selected=phase===1?0:1;const select=i=>{selected=i;code.textContent=c.files[i][1];for(let j=0;j<tabs.children.length;j++)tabs.children[j].setAttribute('aria-current',String(j===selected))};for(const [i,f] of c.files.entries())tabs.append(button(f[0],()=>select(i),'wise-demo-tab'));body.append(tabs,code);select(selected);body.append(row(phase===1?'Editing source':'Review status',phase===1?'Example draft':'Sample files ready'));
+ }else if(name==='Project Builder'){
+  if(phase===1){fileRows();progress('Sample file generation',75);}
+  else{const shop=el('div','wise-demo-shop');shop.append(el('small','','STUDIO COFFEE'),el('strong','','Find your morning ritual.'),el('span','','Sample espresso · $3'));let count=0;const cart=button('Add to cart · 0',()=>{count++;cart.textContent='Add to cart · '+count});shop.append(cart);body.append(shop,row('Preview','Local sample cart'));}
+ }else if(name==='WISE Hosting'){
+  if(phase===1){body.append(row('Project','coffee-demo'),row('Assets','HTML · CSS · JS'));progress('Illustrative deployment',82);}
+  else{body.append(row('Example status','Ready for review'),el('div','wise-demo-link','https://coffee-demo.example'),row('Network action','None — simulation'));const info=el('div','wise-demo-disclosure','Publishing requires configured hosting and your confirmation.');info.hidden=true;body.append(button('Show publish requirements',()=>{info.hidden=!info.hidden}),info);}
+ }else if(name==='Deep Research'){
+  if(phase===1){for(const x of [['Source A','Inventory tracking'],['Source B','Portion planning'],['Source C','Donation options']])body.append(row(x[0]+' · sample',x[1]));progress('Example synthesis',67);}
+  else{body.append(el('strong','wise-demo-report-title','Sample findings'));for(const [title,detail] of [['Track surplus','Measure unused food daily.'],['Plan portions','Adjust preparation to demand.'],['Review weekly','Compare waste before and after.']]){const d=el('details','wise-demo-finding');d.append(el('summary','',title),el('p','',detail));body.append(d)}body.append(el('small','wise-demo-disclosure','Illustrative report, not live research or verified sources.'));}
+ }
+ const foot=el('div','wise-demo-foot');foot.append(el('small','',c.phases[phase]),button(phase===2?'Replay':phase===0?'Run example':'Next step',phase===2?replay:advance));panel.append(foot);
+}
 let toolShowcase=null,toolShowcaseTimer=null;
 function closeToolShowcase(){
  if(toolShowcaseTimer!==null){clearInterval(toolShowcaseTimer);toolShowcaseTimer=null}
@@ -1392,19 +1434,19 @@ function openTool(name){
  closeToolShowcase();const d=document.createElement('dialog');d.className='wise-tool-showcase';d.setAttribute('aria-label',name+' introduction');d.style.setProperty('--showcase-accent',config.tone);toolShowcase=d;
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
  const bar=make('div','wise-showcase-bar');const brand=make('span','wise-showcase-brand','WISE AI / '+name);const back=make('button','wise-showcase-back','Close');back.type='button';back.onclick=closeToolShowcase;bar.append(brand,back);
- const hero=make('div','wise-showcase-hero');hero.setAttribute('aria-hidden','true');
+ const hero=make('div','wise-showcase-hero');const action=TOOL_ACTION_DEMOS[name];if(!action)hero.setAttribute('aria-hidden','true');else hero.classList.add('has-action-demo');
  const photo=make('img','wise-showcase-photo');photo.alt='';photo.decoding='async';photo.referrerPolicy='no-referrer';photo.onerror=()=>photo.remove();photo.src=config.photo;
- const shade=make('div','wise-showcase-shade');const depth=make('div','wise-showcase-depth');
+ const shade=make('div','wise-showcase-shade');shade.setAttribute('aria-hidden','true');const depth=make('div','wise-showcase-depth');
  const icon=make('div','wise-showcase-orb');const item=TOOL_CARDS.find(x=>x[0]===name);icon.append(wiseToolMark(name,item?.[1]||'chat'));
- const scene=make('div','wise-showcase-scene');const tag=make('small','wise-showcase-kicker','FEATURE SHOWCASE');const stage=make('strong','wise-showcase-stage');const detail=make('span','wise-showcase-detail');scene.append(tag,stage,detail);depth.append(icon,scene);hero.append(photo,shade,depth);
+ const scene=make('div','wise-showcase-scene');const tag=make('small','wise-showcase-kicker','FEATURE SHOWCASE');const stage=make('strong','wise-showcase-stage');const detail=make('span','wise-showcase-detail');scene.append(tag,stage,detail);const actionPanel=action?make('section','wise-action-demo'):null;if(actionPanel){actionPanel.setAttribute('aria-label',name+' interactive example');depth.append(icon,actionPanel,scene)}else depth.append(icon,scene);hero.append(photo,shade,depth);
  const copy=make('div','wise-showcase-copy');const title=make('h2','',config.headline);const description=make('p','',config.description);
  const statusLabel=make('small','wise-showcase-status',config.ready?'Tool introduction · illustrative demo':'Concept preview · not connected');copy.append(statusLabel,title,description);
  const controls=make('div','wise-showcase-controls');const dots=make('div','wise-showcase-dots');let index=0,playing=false;
- const show=(i)=>{index=(i+config.scenes.length)%config.scenes.length;const next=config.scenes[index];stage.textContent=next[0];detail.textContent=next[1];hero.dataset.scene=String(index);for(let j=0;j<dots.children.length;j++)dots.children[j].setAttribute('aria-current',j===index?'true':'false')};
- for(let i=0;i<config.scenes.length;i++){const b=make('button','wise-showcase-dot',String(i+1));b.type='button';b.setAttribute('aria-label','Show '+config.scenes[i][0]);b.onclick=()=>show(i);dots.append(b)}
+ const show=(i)=>{index=(i+config.scenes.length)%config.scenes.length;const next=config.scenes[index];stage.textContent=next[0];detail.textContent=next[1];hero.dataset.scene=String(index);if(actionPanel)renderToolActionDemo(actionPanel,name,index,()=>{stop();show(index+1)},()=>{stop();show(0)},config.photo);for(let j=0;j<dots.children.length;j++)dots.children[j].setAttribute('aria-current',j===index?'true':'false')};
+ for(let i=0;i<config.scenes.length;i++){const b=make('button','wise-showcase-dot',String(i+1));b.type='button';b.setAttribute('aria-label','Show '+config.scenes[i][0]);b.onclick=()=>{if(actionPanel)stop();show(i)};dots.append(b)}
  const motion=make('button','wise-showcase-motion','Play motion');motion.type='button';const stop=()=>{playing=false;if(toolShowcaseTimer!==null){clearInterval(toolShowcaseTimer);toolShowcaseTimer=null}d.dataset.playing='false';motion.textContent='Play motion';motion.setAttribute('aria-pressed','false')};
- const start=()=>{if(toolShowcase!==d)return;playing=true;d.dataset.playing='true';motion.textContent='Pause motion';motion.setAttribute('aria-pressed','true');if(toolShowcaseTimer!==null)clearInterval(toolShowcaseTimer);toolShowcaseTimer=setInterval(()=>{if(toolShowcase===d&&d.open&&!document.hidden)show(index+1)},4200)};
- motion.onclick=()=>playing?stop():start();controls.append(dots,motion);
+ const start=()=>{if(toolShowcase!==d)return;playing=true;d.dataset.playing='true';motion.textContent='Pause motion';motion.setAttribute('aria-pressed','true');if(toolShowcaseTimer!==null)clearInterval(toolShowcaseTimer);toolShowcaseTimer=setInterval(()=>{if(toolShowcase===d&&d.open&&!document.hidden)show(index+1)},action?5600:4200)};
+ motion.onclick=()=>playing?stop():start();if(actionPanel){actionPanel.addEventListener('focusin',()=>{if(playing)stop()});actionPanel.addEventListener('pointerdown',()=>{if(playing)stop()});const replay=make('button','wise-showcase-motion','Replay');replay.type='button';replay.onclick=()=>{stop();show(0);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)start()};controls.append(dots,replay,motion)}else controls.append(dots,motion);
  const footer=make('div','wise-showcase-footer');const enter=make('button','wise-showcase-enter',config.ready?'Open '+name:'Not available yet');enter.type='button';enter.disabled=!config.ready;enter.onclick=()=>{if(toolShowcase!==d||!session||busy||!config.ready)return;closeToolShowcase();launchTool(name)};footer.append(enter);
  d.append(bar,hero,copy,controls,footer);d.addEventListener('cancel',e=>{e.preventDefault();closeToolShowcase()});d.addEventListener('close',()=>{if(toolShowcase===d)closeToolShowcase()});
  document.body.append(d);show(0);d.showModal();if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)stop();else start();
