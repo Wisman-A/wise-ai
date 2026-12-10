@@ -703,11 +703,12 @@ async function publicPluginChatAnswer(env,user,text,origin){if(/^\/plugins\s*$/i
  const data=await readPublicPlugin(input,env),items=data.items||[];return {content:items.length?'**'+input.app+' · Public results**\n'+items.map((x,i)=>'**'+x.title+'**\n'+x.description+' ['+(i+1)+']').join('\n\n')+'\n[WISE_WEB_SOURCES]'+JSON.stringify({sources:items.map(x=>({title:x.title,url:x.url})),images:[]}):'No public results found.',model:'WISE Public Plugins'}
 }
 
-const MARKET_APPS=['binance','kraken','coinbase','dexscreener','frankfurter','coingecko','coinmarketcap','fred'];
+const MARKET_APPS=['binance','kraken','coinbase','dexscreener','frankfurter','coingecko','coinmarketcap','fred','twelvedata'];
 const MARKET_INTERVALS=['1m','5m','15m','30m','1h','4h','1d'];
 function marketRequest(data){
  const app=data?.app,q=typeof data?.query==='string'?data.query.trim():'';
  if(!MARKET_APPS.includes(app)||!q||q.length>100)throw Error('Enter a public market symbol.');
+ if(app==='twelvedata'){const symbol=q.toUpperCase().replace(/[/\s-]/g,'');if(!['GOLD','XAUUSD'].includes(symbol))throw Error('Gold feed supports XAU/USD only.');const interval=data.interval||'15m';if(!['1m','5m','15m','30m','1h','4h'].includes(interval))throw Error('Unsupported timeframe. Gold intraday: 1m, 5m, 15m, 30m, 1h, 4h.');return {app,symbol:'XAU/USD',interval}}
  if(['binance','kraken','coinbase'].includes(app)){const symbol=q.toUpperCase().replace(/[/\s-]/g,'');if(!/^[A-Z0-9]{5,24}$/.test(symbol))throw Error('Use a spot symbol such as BTCUSDT.');const interval=data.interval||'15m';if(!MARKET_INTERVALS.includes(interval))throw Error('Unsupported timeframe.');return {app,symbol,interval}}
  if(app==='coingecko'||app==='coinmarketcap'){const id=q.toLowerCase();if(!Object.hasOwn(MARKET_COIN_IDS,id))throw Error('Supported crypto names: bitcoin, ethereum, solana, BTC, ETH, SOL, BNB, XRP, DOGE, ADA.');return {app,id:MARKET_COIN_IDS[id]}}
  if(app==='fred'){const series=q.toUpperCase();if(!Object.hasOwn(FRED_MARKET_SERIES,series))throw Error('Supported FRED series: DFF, DGS10, CPIAUCSL, UNRATE, GDP, FEDFUNDS, DTWEXBGS.');return {app,series}}
@@ -786,8 +787,22 @@ async function keyedMarketRead(p,env){
  if(!quote||!(marketNumber(quote.price)>0)||!Number.isFinite(Date.parse(stamp)))throw new MarketReadError('history','No verified matching market snapshot.');
  return {items:[{title:p.id.symbol.toUpperCase()+' · '+label+' · USD aggregate',description:'Provider timestamp: '+new Date(stamp).toISOString()+'\nPrice USD '+n(quote.price)+' · 24h change '+n(quote.percent_change_24h)+'%\nMarket cap USD '+n(quote.market_cap)+' · 24h volume USD '+n(quote.volume_24h)+'\nAggregate snapshot, not exchange candles or broker quotes.',url:link}],asOf:stamp};
 }
+async function goldMarketRead(p,env){
+ const key=env?.WISE_TWELVEDATA_API_KEY;
+ if(env?.WISE_MARKET_KEYS_FREE_CONFIRMED!=='true'||typeof key!=='string'||!key.trim())throw new MarketReadError('setup','Gold setup required: WISE_TWELVEDATA_API_KEY and WISE_MARKET_KEYS_FREE_CONFIRMED. Confirm plan and permitted use first.');
+ const tf=({'1m':'1min','5m':'5min','15m':'15min','30m':'30min','1h':'1h','4h':'4h'})[p.interval],period=({'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000})[p.interval];
+ const b=await marketJSON('https://api.twelvedata.com/time_series?symbol=XAU%2FUSD&interval='+tf+'&timezone=UTC&outputsize=101&order=desc',{Authorization:'apikey '+key});
+ if(b.status!=='ok'||b.meta?.symbol!=='XAU/USD'||b.meta?.interval!==tf||!Array.isArray(b.values))throw new MarketReadError('provider','Gold feed unavailable or mismatched. Verify Twelve Data symbol entitlement and quota.');
+ // Require documented UTC intraday timestamps. Do not infer a timezone from a local string.
+ if(b.meta.exchange_timezone&&b.meta.exchange_timezone!=='UTC'&&b.meta.exchange_timezone!=='Etc/UTC')throw new MarketReadError('history','Gold response timezone is not verified UTC.');
+ const now=Date.now(),rows=b.values.slice(0,101).filter(x=>/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(x.datetime||'')).map(x=>{const time=Date.parse(x.datetime.replace(' ','T')+'Z');return {time,end:time+period-1,open:marketNumber(x.open),high:marketNumber(x.high),low:marketNumber(x.low),close:marketNumber(x.close)}}).filter(x=>Object.values(x).every(Number.isFinite)&&x.time>0&&x.end<now&&x.low>0&&x.open>0&&x.close>0&&x.low<=Math.min(x.open,x.close)&&x.high>=Math.max(x.open,x.close)).sort((a,b)=>a.time-b.time).filter((x,i,all)=>i===0||x.time>all[i-1].time).slice(-100);
+ if(rows.length<20)throw new MarketReadError('history','Not enough valid closed gold candles.');
+ const last=rows.at(-1),f=marketFmt,m=marketIndicators(rows.map(x=>({...x,volume:0}))),tr=rows.slice(1).map((x,i)=>Math.max(x.high-x.low,Math.abs(x.high-rows[i].close),Math.abs(x.low-rows[i].close)));let atr=tr.slice(0,14).reduce((a,v)=>a+v,0)/14;for(const v of tr.slice(14))atr=(atr*13+v)/14;
+ const stale=now-last.end>period*2,label='XAU/USD · '+p.interval+' · Twelve Data aggregate';
+ return {items:[{title:label,description:(stale?'Historical snapshot: latest closed candle is older than two intervals; market may be closed or feed delayed.\n':'')+'Closed candle UTC: '+new Date(last.end).toISOString()+'\nClose USD '+f(m.close)+' · RSI(14) '+f(m.rsi14)+' · ATR(14) '+f(atr)+'\nSMA20 '+f(m.sma20)+' · SMA50 '+f(m.sma50)+'\n20-candle high '+f(m.high20)+' · low '+f(m.low20)+'\nVolume: not provided by this gold feed. Aggregate spot data, not broker-executable quotes. No trade signal.',url:'https://twelvedata.com/markets/300755/commodity/xau-usd'}],chart:{kind:'candles',label,points:rows.slice(-60)},asOf:new Date(last.end).toISOString()};
+}
 async function readMarketPlugin(data,env={}){
- const p=marketRequest(data);if(['coingecko','coinmarketcap','fred'].includes(p.app))return keyedMarketRead(p,env);if(p.app==='coinbase')return coinbaseMarketRead(p);if(p.app==='kraken')return krakenMarketRead(p);let url,r,requestedSymbol=p.symbol,substitute=false;
+ const p=marketRequest(data);if(p.app==='twelvedata')return goldMarketRead(p,env);if(['coingecko','coinmarketcap','fred'].includes(p.app))return keyedMarketRead(p,env);if(p.app==='coinbase')return coinbaseMarketRead(p);if(p.app==='kraken')return krakenMarketRead(p);let url,r,requestedSymbol=p.symbol,substitute=false;
  if(p.app==='binance'){
   try{r=await binanceMarketRead(p.symbol,p.interval)}catch(e){
    // Only a confirmed invalid-symbol error can trigger this documented proxy; never bypass rate limits or location restrictions.
@@ -907,8 +922,8 @@ function connectorCallback(req,url){
  return new Response('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><body>Returning to WISE AI…<script nonce="'+nonce+'">'+script+'</script>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 function marketChatInput(value){
- const m=value.match(/^\/market\s+(binance|kraken|coinbase|dexscreener|frankfurter|coingecko|coinmarketcap|fred)\s+([^\n]+)$/i);if(!m)return null;const app=m[1].toLowerCase(),pieces=m[2].trim().split(/\s+/);let interval='15m';
- if(['binance','kraken','coinbase'].includes(app)&&pieces.length>1){const tf=pieces.at(-1),mapped=({M1:'1m',M5:'5m',M15:'15m',M30:'30m',H1:'1h',H4:'4h',D1:'1d'})[tf.toUpperCase()]||tf.toLowerCase();if(MARKET_INTERVALS.includes(mapped)){interval=mapped;pieces.pop()}else if(/^(?:\d+[mhdw]|[mhdw]\d+)$/i.test(tf)){interval=mapped;pieces.pop()}}
+ const m=value.match(/^\/market\s+(binance|kraken|coinbase|dexscreener|frankfurter|coingecko|coinmarketcap|fred|twelvedata)\s+([^\n]+)$/i);if(!m)return null;const app=m[1].toLowerCase(),pieces=m[2].trim().split(/\s+/);let interval='15m';
+ if(['binance','kraken','coinbase','twelvedata'].includes(app)&&pieces.length>1){const tf=pieces.at(-1),mapped=({M1:'1m',M5:'5m',M15:'15m',M30:'30m',H1:'1h',H4:'4h',D1:'1d'})[tf.toUpperCase()]||tf.toLowerCase();if(MARKET_INTERVALS.includes(mapped)){interval=mapped;pieces.pop()}else if(/^(?:\d+[mhdw]|[mhdw]\d+)$/i.test(tf)){interval=mapped;pieces.pop()}}
  return {app,query:pieces.join(' '),interval};
 }
 async function marketChatAnswer(env,input){
@@ -1029,7 +1044,7 @@ async function aiRoute(req,env,url){
  if(/^\/market\b/i.test(rows[0].content)){
   const input=marketChatInput(rows[0].content);if(!input)return response({error:'Use /market binance BTCUSDT 15m, /market coinbase BTCUSD 30m, /market dexscreener SOL/USDC, /market frankfurter EUR/USD or /market fred DGS10.'},400);
   let output;try{marketRequest(input);output=await marketChatAnswer(env,input)}catch(e){
-  const message=e instanceof MarketReadError?e.message:/^(?:Use a spot symbol|Unsupported timeframe|Enter a public market symbol|Use a currency pair|Use a public token|Supported FRED|Supported crypto)/.test(String(e.message))?e.message:'Public market data is temporarily unavailable. Try again.';
+  const message=e instanceof MarketReadError?e.message:/^(?:Use a spot symbol|Unsupported timeframe|Enter a public market symbol|Use a currency pair|Use a public token|Supported FRED|Supported crypto|Gold feed supports)/.test(String(e.message))?e.message:'Public market data is temporarily unavailable. Try again.';
   output={content:message+'\n\n'+(['binance','kraken','coinbase'].includes(input.app)?'Independent data command: /market coinbase BTCUSD 30m (USD is not USDT).\n':'')+'No trade was placed. No price data was invented.',model:'WISE Market · Read only'};
  }
   const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?output:{user_id:user.id,chat_id:chatId,role:'assistant',...output}),signal:AbortSignal.timeout(15000)});
