@@ -279,3 +279,39 @@ button:has(>.wise-nav-icon):not(:has(>span)){justify-content:center;align-items:
 #connectedDialog .plugin-action .wise-nav-icon{width:20px;height:20px;stroke-width:1.65}
 button:has(>.wise-nav-icon):focus-visible{outline:2px solid var(--muted);outline-offset:3px}
 @media(max-width:340px){.main-bottom,.plugin-nav{padding-inline:12px;gap:5px}}
+
+/* Selective 3D motion, with no layout shifts or continuously animated cards. */
+@keyframes wiseCardDepthIn{
+  from{opacity:.76;transform:perspective(900px) translateY(9px) rotateX(6deg) scale(.985)}
+  to{opacity:1;transform:none}
+}
+@keyframes wisePanelDepthIn{
+  from{opacity:.84;transform:perspective(1100px) translateY(7px) rotateX(2deg) scale(.99)}
+  to{opacity:1;transform:none}
+}
+@keyframes wiseMarkSettle{
+  0%{transform:perspective(480px) rotateY(-12deg) translateY(2px) scale(.96)}
+  70%{transform:perspective(480px) rotateY(2deg) scale(1.025)}
+  100%{transform:none}
+}
+@keyframes wiseNavSettle{
+  from{transform:scale(.88) translateY(2px)}
+  to{transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #toolGrid .tool-card.wise-motion-reveal{animation:wiseCardDepthIn .36s cubic-bezier(.18,.72,.25,1) var(--wise-motion-delay,0ms) backwards;transform-origin:center bottom}
+ #toolGrid .tool-card.wise-motion-reveal .tool-mark{animation:wiseMarkSettle .44s cubic-bezier(.18,.72,.25,1) var(--wise-motion-delay,0ms) backwards}
+ #intro:not([hidden]) h1,#dotPage:not([hidden]) .dot-welcome{animation:wisePanelDepthIn .38s cubic-bezier(.18,.72,.25,1)}
+ #connectedDialog[open] .plugin-header,#connectedDialog[open] #pluginDetail:not([hidden]) .plugin-detail-head{animation:wisePanelDepthIn .32s cubic-bezier(.18,.72,.25,1)}
+ #connectedDialog[open] #pluginDetail:not([hidden]) #pluginDetailLogo{animation:wiseMarkSettle .43s cubic-bezier(.18,.72,.25,1)}
+ #developerDialog[open],#projectBuilderDialog[open],#hostingDialog[open]{animation:wisePanelDepthIn .28s cubic-bezier(.18,.72,.25,1)}
+ .main-bottom button[aria-current=page] .wise-nav-icon,.plugin-nav button[aria-current=page] .wise-nav-icon{animation:wiseNavSettle .22s cubic-bezier(.2,.75,.25,1)}
+ #toolGrid .tool-card:not(.wise-motion-reveal){transition:transform .18s cubic-bezier(.2,.75,.25,1)}
+ #toolGrid .tool-card:active:not(.wise-motion-reveal){transform:scale(.982)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #toolGrid .tool-card:hover:not(.wise-motion-reveal){transform:perspective(850px) translateY(-3px) rotateX(2deg)}
+}
+@media(prefers-reduced-motion:reduce){
+ #toolGrid .tool-card,#toolGrid .tool-mark,#intro h1,#dotPage .dot-welcome,#connectedDialog .plugin-header,#connectedDialog .plugin-detail-head,#pluginDetailLogo,#developerDialog,#projectBuilderDialog,#hostingDialog,.main-bottom .wise-nav-icon,.plugin-nav .wise-nav-icon{animation:none!important;transition:none!important}
+}
