@@ -1052,15 +1052,15 @@ function pluginIcon(app){const node=document.createElement('span');node.classNam
 let pluginConnectionMap={},githubAccountState=null,githubPrivateMode=false;
 function pluginStatus(app){const s=pluginConnectionMap[app[0]];if(s?.unknown)return 'Status unavailable';if(s?.connected)return 'Connected · Read only';if(app[0]==='github')return s?.ready?'Ready to connect · Public access':'Public access · Private setup required';if(Object.hasOwn(googleApps,app[0]))return s?s.ready?'Ready to connect':'Setup required':'Checking connection';return app[5]?'Public access · No login needed':'Website only · Integration not available'}
 function pluginCanPin(app){return !!app[5]||Object.hasOwn(googleApps,app[0])}
-async function refreshPluginConnections(){const g=generation;try{const s=await aiAPI('plugins-status',{},18000);if(g!==generation||!$('connectedDialog').open)return;pluginConnectionMap=s;if(!pluginSelected)pluginRender()}catch{if(g===generation&&!pluginSelected){pluginConnectionMap={drive:{unknown:true},gmail:{unknown:true},calendar:{unknown:true},github:{unknown:true}};pluginRender()}}}
+async function refreshPluginConnections(){const g=generation;try{const s=await aiAPI('plugins-status',{},18000);if(g!==generation||!$('connectedDialog').open)return;pluginConnectionMap=s;if(!pluginSelected)pluginRender()}catch{if(g===generation&&$('connectedDialog').open&&!pluginSelected){pluginConnectionMap={drive:{unknown:true},gmail:{unknown:true},calendar:{unknown:true},github:{unknown:true}};pluginRender()}}}
 async function checkGithubAccount(){const g=generation,epoch=pluginEpoch;try{const s=await aiAPI('github-private',{action:'status'},15000);if(g!==generation||epoch!==pluginEpoch)return;githubAccountState=s;pluginConnectionMap.github=s;$('githubAccountStatus').textContent=s.connected?'Connected · selected repository · Read only':s.ready?'Ready to connect selected repository':'Private setup required · Public repositories work without login';$('githubAccountConnect').hidden=!s.ready||s.connected;$('githubAccountDisconnect').hidden=!s.connected;$('githubAccountBrowse').hidden=!s.connected;$('githubSetup').hidden=!!s.ready;$('pluginDetailStatus').textContent=pluginStatus(pluginSelected)}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}}
 
 function pluginPins(){const defaults=['github','wikipedia','openlibrary','pypi','binance','dexscreener','frankfurter'];try{const v=JSON.parse(localStorage.getItem('wise-plugin-pins-'+userId())||'null');if(Array.isArray(v))return v.filter(id=>WISE_PLUGINS.some(x=>x[0]===id&&pluginCanPin(x)))}catch{}return defaults}
 function pluginPin(id,on){const pins=new Set(pluginPins());on?pins.add(id):pins.delete(id);try{localStorage.setItem('wise-plugin-pins-'+userId(),JSON.stringify([...pins]))}catch{return false}return true}
 function pluginRender(){
  const q=$('pluginSearch').value.trim().toLowerCase(),pins=[...new Set([...Object.keys(pluginConnectionMap).filter(id=>pluginConnectionMap[id]?.connected),...pluginPins()])],installed=$('pluginInstalled'),list=$('pluginList');installed.replaceChildren();list.replaceChildren();
- $('pluginInstalledSection').hidden=!!q;$('pluginInstalled').hidden=pluginInstalledOnly;$('pluginListTitle').textContent=pluginInstalledOnly?'Installed':q?'Search results':$('pluginCategory').value||'Popular';
- $('pluginInstalledToggle').textContent=pluginInstalledOnly?'Show all':'Installed ›';
+ $('pluginInstalledSection').hidden=!!q;$('pluginInstalled').hidden=pluginInstalledOnly;$('pluginListTitle').textContent=pluginInstalledOnly?'Installed & connected':q?'Search results':$('pluginCategory').value||'Popular';
+ $('pluginInstalledToggle').textContent=pluginInstalledOnly?'Show all':'Installed & connected ›';
  for(const id of pins){const app=WISE_PLUGINS.find(x=>x[0]===id);if(!app)continue;const b=document.createElement('button');b.type='button';b.title=app[1];b.setAttribute('aria-label',app[1]);b.append(pluginIcon(app));b.onclick=()=>pluginOpen(app);installed.append(b)}
  const category=$('pluginCategory').value;const entries=WISE_PLUGINS.filter(x=>(!pluginInstalledOnly||pins.includes(x[0]))&&(!category||x[4]===category)&&(!q||x.slice(0,5).join(' ').toLowerCase().includes(q)));
  for(const app of entries){
@@ -1200,7 +1200,7 @@ $('connectImport').onclick=async()=>{
  const f=connectFile,g=generation,epoch=connectEpoch;
  if(devDirty&&!await wiseConfirm('Replace unsaved Developer Workspace content with this public source file?'))return;
  if(!session||g!==generation||epoch!==connectEpoch||devBusy||connectBusy)return;
- const name=f.path.split('/').at(-1),language=DEV_EXT[name.split('.').pop().toLowerCase()];
+ const name=f.path.split('/').at(-1),language=/^README$/i.test(name)?'text':/\.jsonc$/i.test(name)?'json':DEV_EXT[name.split('.').pop().toLowerCase()];
  if(!language||f.code.length>18000)return;
  closeConnectedApps();loadDevState({name,language,code:f.code});devDirty=true;$('devAction').value='review';openDeveloper();devStatus('Imported public GitHub source · local copy only. Review before running or sharing.');
 };
