@@ -752,7 +752,7 @@ async function githubPrivateAction(req,env,user){
  }
  return response({error:'Unknown GitHub action'},400);
 }
-async function pluginConnectionStates(env,user,origin){const states={};await Promise.all(Object.keys(GOOGLE_CONNECTORS).map(async app=>{try{const ready=connectorReady(env,origin,app);states[app]={ready,connected:ready&&!!await env.WISE_CONNECTOR_KV.get(app+':'+user.id)}}catch{states[app]={unknown:true}}}));try{const s=await githubPrivateStatus(env,user);states.github={ready:s.ready,connected:s.connected}}catch{states.github={unknown:true}}states.youtube={ready:youtubeReady(env),connected:false};return states}
+async function pluginConnectionStates(env,user,origin){const states={};await Promise.all(Object.keys(GOOGLE_CONNECTORS).map(async app=>{try{const ready=connectorReady(env,origin,app);states[app]={ready,connected:ready&&!!await env.WISE_CONNECTOR_KV.get(app+':'+user.id)}}catch{states[app]={unknown:true}}}));try{const s=await githubPrivateStatus(env,user);states.github={ready:s.ready,connected:s.connected}}catch{states.github={unknown:true}}states.youtube={ready:youtubeReady(env),connected:false};await Promise.all(Object.keys(EXTERNAL_CONNECTORS).map(async app=>{try{const c=externalConfig(env,origin,app);states[app]={ready:!!c,connected:!!c&&!!await externalStored(env,user,app,c)}}catch{states[app]={unknown:true}}}));return states}
 
 /* Explicit owner-only batch check; no provider content is returned, stored or sent to AI. */
 async function pluginHealth(env,user,origin){
@@ -773,6 +773,7 @@ async function pluginHealth(env,user,origin){
     const config=await githubReadConfig(env,user);
     if(!config)throw Error('Configuration changed');
     await githubTreeRead(config);
+   }else if(Object.hasOwn(EXTERNAL_CONNECTORS,app)){const c=externalConfig(env,origin,app);await externalList(app,await externalAccess(env,user,app,c));
    }else{
     const saved=await env.WISE_CONNECTOR_KV.get(app+':'+user.id);
     const token=await connectorOpen(env,saved,'wise-'+app+'-token:'+user.id);
@@ -869,12 +870,85 @@ async function googleToken(env,fields,app='drive'){
  if(typeof data?.access_token!=='string'||!data.access_token||data.access_token.length>8192||data.scope&&!scopeOK(data.scope,config.scope))throw new GoogleConnectorError('Google returned an unexpected token or scope. Reconnect with the dedicated read-only client.');
  return data;
 }
+
+/* Shared external OAuth registry. Only explicitly implemented providers are accepted. */
+const EXTERNAL_CONNECTORS=Object.freeze({
+ dropbox:Object.freeze({prefix:'WISE_DROPBOX',scope:'files.metadata.read',authorize:'https://www.dropbox.com/oauth2/authorize',token:'https://api.dropboxapi.com/oauth2/token',extra:{token_access_type:'offline'}})
+});
+function externalConfig(env,origin,app){
+ if(!Object.hasOwn(EXTERNAL_CONNECTORS,app))return null;
+ const p=EXTERNAL_CONNECTORS[app],id=String(env[p.prefix+'_CLIENT_ID']||'').trim(),secret=String(env[p.prefix+'_CLIENT_SECRET']||'').trim();
+ if(origin!==CONNECTOR_ORIGIN||env.WISE_CONNECTOR_FREE_CONFIRMED!=='true'||!env.WISE_CONNECTOR_KV||! /^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')||!id||!secret)return null;
+ return {...p,id,secret,callback:CONNECTOR_ORIGIN+'/api/connect/'+app+'/callback'};
+}
+function externalScopeOK(actual,expected){return typeof actual==='string'&&actual.trim().split(/\s+/).sort().join(' ')===expected.split(' ').sort().join(' ')}
+async function externalToken(config,fields,requireScope=false){
+ const r=await fetch(config.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({client_id:config.id,client_secret:config.secret,...fields}),redirect:'error',signal:AbortSignal.timeout(10000)});
+ const d=await r.json();
+ if(!r.ok||d.error||typeof d.access_token!=='string'||!d.access_token||d.access_token.length>8192||String(d.token_type||'').toLowerCase()!=='bearer'||((requireScope||d.scope!==undefined)&&!externalScopeOK(d.scope,config.scope)))throw Error('Provider authorization rejected. Check read-only scope or reconnect.');
+ return d;
+}
+async function externalStored(env,user,app,c){
+ const raw=await env.WISE_CONNECTOR_KV.get('external:'+app+':'+user.id);
+ if(!raw)return null;
+ const d=await connectorOpen(env,raw,'wise-external:'+app+':'+user.id);
+ if(d.client!==c.id||d.scope!==c.scope||typeof d.refresh!=='string'||!d.refresh)throw Error('Provider configuration changed. Disconnect and reconnect.');
+ return d;
+}
+async function externalAccess(env,user,app,c){
+ const d=await externalStored(env,user,app,c);if(!d)throw Error('Connect this app first.');
+ return (await externalToken(c,{grant_type:'refresh_token',refresh_token:d.refresh})).access_token;
+}
+async function externalList(app,access){
+ if(app!=='dropbox')throw Error('Unsupported provider');
+ const r=await fetch('https://api.dropboxapi.com/2/files/list_folder',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({path:'',recursive:false,include_deleted:false,limit:30}),redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('Dropbox metadata unavailable. Check permissions or reconnect.');
+ const d=await r.json();if(!Array.isArray(d.entries))throw Error('Invalid Dropbox response');
+ return {files:d.entries.slice(0,30).filter(x=>['folder','file'].includes(x['.tag'])).map(x=>({name:String(x.name||'').slice(0,200),mimeType:x['.tag']==='folder'?'application/vnd.google-apps.folder':'application/octet-stream',modifiedTime:String(x.server_modified||'').slice(0,40)})),partial:!!d.has_more||d.entries.length>30};
+}
+async function externalRevoke(app,access){
+ if(app!=='dropbox')return false;
+ const r=await fetch('https://api.dropboxapi.com/2/auth/token/revoke',{method:'POST',headers:{Authorization:'Bearer '+access},redirect:'error',signal:AbortSignal.timeout(10000)});
+ return r.ok;
+}
+async function externalAction(req,env,url,user,app,action,data){
+ const c=externalConfig(env,url.origin,app),key='external:'+app+':'+user.id,ctx='wise-external:'+app+':'+user.id,kv=env.WISE_CONNECTOR_KV;
+ if(action==='disconnect'){
+  if(data.confirm!==true)return response({error:'Confirm disconnect'},400);
+  if(!kv)return response({error:'Storage unavailable'},503);
+  let revoked=false;try{if(c&&await kv.get(key))revoked=await externalRevoke(app,await externalAccess(env,user,app,c));else if(!await kv.get(key))revoked=true}catch{}
+  await kv.delete(key);return response({connected:false,revoked});
+ }
+ if(!c)return action==='status'?response({ready:false,connected:false,issues:['Provider OAuth registration and Worker secrets required.']}):response({error:'Provider setup required.'},503);
+ if(action==='status')return response({ready:true,connected:!!await externalStored(env,user,app,c)});
+ if(action==='start'){
+  if(data.confirm!==true||! /^[A-Za-z0-9_-]{43}$/.test(data.challenge||''))return response({error:'Explicit read-only consent required'},400);
+  if(await kv.get(key))return response({error:'Disconnect current account first'},409);
+  const state=await connectorSeal(env,{uid:user.id,app,client:c.id,challenge:data.challenge,exp:Date.now()+600000},'wise-external-oauth-state');
+  return response({url:c.authorize+'?'+new URLSearchParams({client_id:c.id,redirect_uri:c.callback,response_type:'code',scope:c.scope,code_challenge:data.challenge,code_challenge_method:'S256',state,...c.extra})});
+ }
+ if(action==='finish'){
+  if(typeof data.code!=='string'||!data.code||data.code.length>2000||! /^[A-Za-z0-9_-]{43,128}$/.test(data.verifier||''))return response({error:'Invalid authorization'},400);
+  let s;try{s=await connectorOpen(env,data.state,'wise-external-oauth-state')}catch{return response({error:'Invalid authorization state'},400)}
+  const challenge=connectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.verifier))));
+  if(s.uid!==user.id||s.app!==app||s.client!==c.id||s.exp<Date.now()||s.challenge!==challenge||await kv.get(key))return response({error:'Authorization expired or mismatched'},409);
+  const d=await externalToken(c,{grant_type:'authorization_code',code:data.code,redirect_uri:c.callback,code_verifier:data.verifier},true);
+  if(typeof d.refresh_token!=='string'||!d.refresh_token||d.refresh_token.length>8192)return response({error:'Offline authorization not granted'},403);
+  await externalList(app,d.access_token);
+  await kv.put(key,await connectorSeal(env,{refresh:d.refresh_token,client:c.id,scope:c.scope},ctx));
+  return response({connected:true});
+ }
+ if(action==='list')return response(await externalList(app,await externalAccess(env,user,app,c)));
+ return response({error:'Unsupported action'},400);
+}
+
 async function connectorAction(req,env,url,user){
  const action=url.pathname.slice('/api/ai/connector-'.length);
  if(!['status','start','finish','disconnect','drive-list','list'].includes(action))return response({error:'Unknown connector'},404);
  if(Number(req.headers.get('Content-Length')||0)>10000)return response({error:'Invalid connector request'},413);
  const raw=await req.text();if(raw.length>10000)return response({error:'Invalid connector request'},413);
  const data=JSON.parse(raw),app=data.app??'drive';
+ if(typeof app==='string'&&Object.hasOwn(EXTERNAL_CONNECTORS,app))return externalAction(req,env,url,user,app,action,data);
  if(typeof app!=='string'||!Object.hasOwn(GOOGLE_CONNECTORS,app)||action==='drive-list'&&app!=='drive')return response({error:'Unknown connector'},400);
  const config=googleConfig(env,app),ready=connectorReady(env,url.origin,app),key=app+':'+user.id,context='wise-'+app+'-token:'+user.id;
  if(!ready)return action==='status'?response({ready:false,connected:false,issues:connectorIssues(env,url.origin,app)}):response({error:'Google OAuth setup required.'},503);
@@ -1140,7 +1214,7 @@ async function aiRoute(req,env,url){
 }
 
 export default {async fetch(req,env){
-const url=new URL(req.url);if(url.pathname==='/api/connect/google/callback')return connectorCallback(req,url);if(url.pathname==='/api/connect/github/callback')return connectorCallback(req,url,'github');if(url.pathname.startsWith('/api/ai/'))return aiRoute(req,env,url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
+const url=new URL(req.url);if(url.pathname==='/api/connect/google/callback')return connectorCallback(req,url);if(url.pathname==='/api/connect/github/callback')return connectorCallback(req,url,'github');if(url.pathname==='/api/connect/dropbox/callback')return connectorCallback(req,url,'dropbox');if(url.pathname.startsWith('/api/ai/'))return aiRoute(req,env,url);if(!url.pathname.startsWith('/api/session/'))return env.ASSETS.fetch(req);
 if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
 const action=url.pathname.split('/').pop();if(!['login','refresh','logout'].includes(action))return response({error:'Not found'},404);
 try{
