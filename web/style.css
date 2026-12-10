@@ -384,3 +384,6 @@ dialog.wise-tool-showcase[open]{display:flex;flex-direction:column;align-items:s
 .wise-demo-flow{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative}.wise-demo-flow:before{content:"";position:absolute;left:10%;right:10%;height:2px;background:#ffffff35;top:50%;z-index:-1}.wise-demo-node{padding:9px 7px;border:1px solid #ffffff30;background:#192638;border-radius:8px;font-size:10px;transition:background .3s,color .3s}.wise-demo-flow[data-complete=true] .wise-demo-node{background:var(--showcase-accent);color:#111827}
 .wise-demo-theme{display:grid;gap:7px;padding:15px;border:1px solid #ffffff20;border-radius:9px;background:#111827;color:#f5f6fa;transition:background .3s,color .3s}.wise-demo-theme[data-theme=light]{background:#f5f3ef;color:#202020}.wise-demo-theme span{font-size:11px}
 @media(prefers-reduced-motion:reduce){.wise-demo-game-token,.wise-demo-node,.wise-demo-theme{transition:none!important}}
+
+/* Approved cinematic footage is layered behind interactive demos; poster remains the fallback. */
+.wise-showcase-film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;background:transparent}.wise-showcase-hero:has(.wise-showcase-film) .wise-showcase-photo{animation:none!important}@media(prefers-reduced-motion:reduce){.wise-showcase-film{display:none}}
