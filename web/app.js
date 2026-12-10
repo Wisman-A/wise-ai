@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.48';
+const APP_VERSION='0.8.49';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -17,7 +17,7 @@ function routerAllowed(){try{return !!session&&localStorage.getItem('wise-extern
 function setRouterAllowed(on){if(!session)return;try{if(on)localStorage.setItem('wise-external-ai-'+userId(),'yes');else localStorage.removeItem('wise-external-ai-'+userId())}catch{status('Could not save AI routing preference.')}renderRouterSetting()}
 function geminiTextAllowed(){try{return !!session&&localStorage.getItem('wise-gemini-text-'+userId())==='yes'}catch{return false}}
 function setGeminiTextAllowed(on){if(!session)return;try{if(on)localStorage.setItem('wise-gemini-text-'+userId(),'yes');else localStorage.removeItem('wise-gemini-text-'+userId())}catch{status('Could not save Gemini preference.')}renderRouterSetting()}
-function renderRouterSetting(){const on=routerAllowed(),google=geminiTextAllowed();$('routerSettings').setAttribute('aria-pressed',String(on||google));$('routerSettings').textContent='Intelligent routing · '+(on||google?'On':'Local');$('routerEnable').textContent=on?'Disable OpenRouter':'Enable OpenRouter';$('routerAvailability').textContent=openrouterEnabled?'OpenRouter · Configured':'OpenRouter · Not available';$('geminiTextAvailability').textContent=geminiTextEnabled?'Gemini · Configured':'Gemini · Not available';$('geminiTextToggle').textContent=google?'Disable Gemini text & review':'Enable Gemini text & review';$('geminiTextToggle').disabled=!geminiTextEnabled&&!google;}
+function renderRouterSetting(){const on=routerAllowed(),google=geminiTextAllowed();$('routerSettings').setAttribute('aria-pressed',String(on||google));$('routerSettingsLabel').textContent='Intelligent routing · '+(on||google?'On':'Local');$('routerEnable').textContent=on?'Disable OpenRouter':'Enable OpenRouter';$('routerAvailability').textContent=openrouterEnabled?'OpenRouter · Configured':'OpenRouter · Not available';$('geminiTextAvailability').textContent=geminiTextEnabled?'Gemini · Configured':'Gemini · Not available';$('geminiTextToggle').textContent=google?'Disable Gemini text & review':'Enable Gemini text & review';$('geminiTextToggle').disabled=!geminiTextEnabled&&!google;}
 function openRouterDialog(manual=false){renderRouterSetting();$('routerSendOnce').hidden=!manual;$('routerDialog').showModal()}
 $('routerSettings').onclick=()=>{if(session&&!busy)openRouterDialog()};
 $('routerClose').onclick=()=>$('routerDialog').close();
@@ -82,7 +82,7 @@ function contextualWebQuery(text,history){
 let webConsentOnce=false;
 function webAllowed(){try{return !!session&&localStorage.getItem('wise-web-consent-'+userId())==='yes'}catch{return false}}
 function webSensitive(q){return /@|https?:\/\/[^\s]+[?&](?:token|key|password)=|(?:\d[\s.-]*){7,}|\b(password|passcode|api.?key|token|nywila|nenosiri|secret|private|anwani yangu|namba yangu|my address|my account|akaunti yangu)\b/i.test(q)}
-function renderWebConsent(){const on=webAllowed();$('webConsentSettings').textContent='Web search permission · '+(on?'On':'Off');$('webConsentSettings').setAttribute('aria-pressed',String(on));$('webConsentSave').textContent=on?'Turn off':'Allow future public searches'}
+function renderWebConsent(){const on=webAllowed();$('webConsentSettingsLabel').textContent='Web search permission · '+(on?'On':'Off');$('webConsentSettings').setAttribute('aria-pressed',String(on));$('webConsentSave').textContent=on?'Turn off':'Allow future public searches'}
 function openWebConsent(query){renderWebConsent();$('webConsentQuery').textContent=query||'';$('webConsentOnce').hidden=!query;$('webConsentDialog').showModal()}
 $('webConsentSettings').onclick=()=>{if(session&&!busy)openWebConsent('')};
 $('webConsentClose').onclick=()=>$('webConsentDialog').close();
