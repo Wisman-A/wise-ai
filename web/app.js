@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.57';
+const APP_VERSION='0.8.58';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -782,10 +782,12 @@ function openWebsitePreview(title,staticDoc,interactiveDoc=null){
  const name=document.createElement('strong');name.textContent=String(title||'Website preview').slice(0,120);
  const controls=document.createElement('div');controls.className='wise-preview-controls';
  const frame=document.createElement('iframe');frame.title='Isolated website demo';frame.setAttribute('sandbox','');frame.setAttribute('credentialless','');frame.referrerPolicy='no-referrer';
- const note=document.createElement('small');note.className='wise-preview-note';note.textContent=interactiveDoc?'Example only. No real backend. Start interactive demo to try buttons and animations. Do not enter real personal data or passwords.':'Static frontend example only. No backend or interactive JavaScript.';
- let running=false;
+ const note=document.createElement('small');note.className='wise-preview-note';note.textContent=interactiveDoc?'Demo only · no live backend. Generated scripts are untrusted. Never enter personal data, passwords or keys.':'Static frontend example only. No backend or interactive JavaScript.';
+ let running=false,phone=false;
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b};
- if(interactiveDoc){const run=btn('Start demo',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=running?interactiveDoc:staticDoc;run.textContent=running?'Stop demo':'Start demo';});}
+ const size=btn('Phone view',()=>{phone=!phone;d.classList.toggle('phone-preview',phone);size.textContent=phone?'Full width':'Phone view';size.setAttribute('aria-pressed',String(phone))});size.setAttribute('aria-pressed','false');
+ const reload=btn('Restart',()=>{frame.srcdoc=running?interactiveDoc:staticDoc});
+ if(interactiveDoc){const run=btn('Start demo',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=running?interactiveDoc:staticDoc;run.textContent=running?'Stop demo':'Start demo';run.setAttribute('aria-pressed',String(running))});run.setAttribute('aria-pressed','false');}
  btn('Close',closeWebsitePreview);
  bar.append(name,controls);d.append(bar,note,frame);d.addEventListener('cancel',e=>{e.preventDefault();closeWebsitePreview()});d.addEventListener('close',()=>{if(websitePreviewDialog===d)closeWebsitePreview()});
  document.body.append(d);frame.srcdoc=staticDoc;d.showModal();
