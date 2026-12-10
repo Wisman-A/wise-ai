@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.53';
+const APP_VERSION='0.8.54';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -190,7 +190,7 @@ function openManage(x,kind){if(!session||busy)return;closeManage();const name=ki
 async function enterWorkspace(g){
  await refreshLists(g);if(g!==generation)return;
  try{const view=JSON.parse(sessionStorage.getItem('wise-view')||'null');sessionStorage.removeItem('wise-view');if(view&&view.owner===userId()){if(projects.some(p=>p.id===view.project))project=view.project;if(chats.some(c=>c.id===view.active&&!isDotChat(c))){const rows=await table('wise_messages','select=id,role,content,model,created_at&chat_id=eq.'+encodeURIComponent(view.active)+'&order=created_at.desc&limit=500');if(g!==generation)return;active=view.active;messages=rows.reverse();render()}}}catch{}
- $('ownerGate').hidden=true;$('sidebar').hidden=false;document.querySelector('main').hidden=false;sidebar(false);$('compose').querySelector('[type=submit]').disabled=false;status('Connected · checking AI engine');void refreshAIStatus(g);void finishGoogleConnector(g)
+ $('ownerGate').hidden=true;$('sidebar').hidden=false;document.querySelector('main').hidden=false;sidebar(false);$('compose').querySelector('[type=submit]').disabled=false;status('Connected · checking AI engine');void refreshAIStatus(g);void finishGoogleConnector(g);void finishGithubConnector(g)
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(busy||restoring)return;busy=true;const g=generation;$('loginButton').disabled=true;$('loginError').textContent='Signing in…';try{const data=await withSessionLock(()=>sessionAPI('login',{email:$('loginEmail').value.trim(),password:$('loginPassword').value}));$('loginPassword').value='';if(g!==generation)return;acceptSession(data);try{await enterWorkspace(g)}catch(e){if(g!==generation)return;if(authEnded(e))clearSession('Session ended. Sign in again.');else{bootMode=true;$('ownerGate').hidden=true;$('wiseSplash').hidden=false;$('wiseSplash').classList.add('boot-static');introReady=Promise.resolve();bootStatus('Connection interrupted. Reconnecting…',true);bootRetryTimer=setTimeout(()=>restoreSession(),8000)}}}catch(e){clearSession(e.message||'Connection failed.')}finally{busy=false;$('loginButton').disabled=false}};
 $('logout').onclick=async()=>{if(restoring)return;const token=session?.access_token;clearSession('Signing out…');$('loginButton').disabled=true;try{await withSessionLock(()=>sessionAPI('logout',{},token));$('loginError').textContent='Signed out.';try{sessionStorage.removeItem('wise-view')}catch{}}catch{$('loginError').textContent='Sign-out could not be confirmed. Reconnect and try again.'}finally{$('loginButton').disabled=false}};
@@ -1054,7 +1054,7 @@ function pluginCanPin(app){return !!app[5]&&app[0]!=='youtube'}
 function pluginAvailable(app){return !!app[5]||Object.hasOwn(googleApps,app[0])}
 function pluginInstalledIds(){return [...new Set([...Object.keys(pluginConnectionMap).filter(id=>pluginConnectionMap[id]?.connected),...pluginPins(),...(pluginConnectionMap.youtube?.ready?['youtube']:[])])]}
 async function refreshPluginConnections(){const g=generation;try{const s=await aiAPI('plugins-status',{},18000);if(g!==generation||!$('connectedDialog').open)return;pluginConnectionMap=s;if(!pluginSelected)pluginRender();else if(pluginSelected[0]==='youtube')$('pluginDetailStatus').textContent=pluginStatus(pluginSelected)}catch{if(g===generation&&$('connectedDialog').open&&!pluginSelected){pluginConnectionMap={drive:{unknown:true},gmail:{unknown:true},calendar:{unknown:true},github:{unknown:true},youtube:{unknown:true}};pluginRender()}}}
-async function checkGithubAccount(){const g=generation,epoch=pluginEpoch;try{const s=await aiAPI('github-private',{action:'status'},15000);if(g!==generation||epoch!==pluginEpoch)return;githubAccountState=s;pluginConnectionMap.github=s;$('githubAccountStatus').textContent=s.connected?'Connected · selected repository · Read only':s.ready?'Ready to connect selected repository':'Private setup required · Public repositories work without login';$('githubAccountConnect').hidden=!s.ready||s.connected;$('githubAccountDisconnect').hidden=!s.connected;$('githubAccountBrowse').hidden=!s.connected;$('githubSetup').hidden=!!s.ready;$('pluginDetailStatus').textContent=pluginStatus(pluginSelected);$('pluginDetailStatus').classList.toggle('drive-connected',!!s.connected)}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}}
+async function checkGithubAccount(){const g=generation,epoch=pluginEpoch;try{const s=await aiAPI('github-private',{action:'status'},15000);if(g!==generation||epoch!==pluginEpoch)return;githubAccountState=s;pluginConnectionMap.github=s;$('githubAccountStatus').textContent=s.connected?'Connected · selected repository · Read only':s.ready?'Ready to connect selected repository':'Private setup required · Public repositories work without login';$('githubAccountConnect').textContent=s.mode==='oauth'?'Connect with GitHub':'Connect selected repository';$('githubAccountConnect').hidden=!s.ready||s.connected;$('githubAccountDisconnect').hidden=!s.connected;$('githubAccountBrowse').hidden=!s.connected;$('githubSetup').hidden=!!s.ready;$('pluginDetailStatus').textContent=pluginStatus(pluginSelected);$('pluginDetailStatus').classList.toggle('drive-connected',!!s.connected)}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}}
 
 function pluginPins(){const defaults=['github','wikipedia','openlibrary','pypi','binance','dexscreener','frankfurter'];try{const v=JSON.parse(localStorage.getItem('wise-plugin-pins-'+userId())||'null');if(Array.isArray(v))return v.filter(id=>WISE_PLUGINS.some(x=>x[0]===id&&pluginCanPin(x)))}catch{}return defaults}
 function pluginPin(id,on){const pins=new Set(pluginPins());on?pins.add(id):pins.delete(id);try{localStorage.setItem('wise-plugin-pins-'+userId(),JSON.stringify([...pins]))}catch{return false}return true}
@@ -1154,6 +1154,7 @@ $('pluginAnalyze').onclick=()=>{
 async function pluginSelectFromDirectory(app){
  if(!session||busy||pluginBusy)return;
  const id=app[0];
+ if(id==='github'){pluginOpen(app);return;}
  if(Object.hasOwn(googleApps,id)){
   pluginOpen(app,false);
   const g=generation,epoch=pluginEpoch;
@@ -1246,8 +1247,32 @@ async function readConnectedRepo(repo,path=''){
  finally{if(g===generation&&epoch===connectEpoch){connectBusy=false;connectControls()}}
 }
 $('connectLoad').onclick=()=>{if(connectBusy||pluginBusy)return;const repo=$('connectRepo').value;resetGithubBrowser();$('githubPublicPanel').open=true;githubPrivateMode=false;readConnectedRepo(repo)};
-$('githubAccountConnect').onclick=async()=>{if(!session||pluginBusy||!githubAccountState?.ready)return;if(!await wiseConfirm('Connect only the selected GitHub repository using read-only access?'))return;const g=generation,epoch=pluginEpoch;if(pluginSelected?.[0]!=='github')return;pluginBusy=true;try{await aiAPI('github-private',{action:'connect',confirm:true},20000);if(g===generation&&epoch===pluginEpoch)await checkGithubAccount()}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}finally{if(g===generation&&epoch===pluginEpoch)pluginBusy=false}};
-$('githubAccountDisconnect').onclick=async()=>{if(!session||pluginBusy||!await wiseConfirm('Disconnect WISE AI? Revoke the token in GitHub and remove it from Cloudflare separately.'))return;const g=generation,epoch=pluginEpoch;if(pluginSelected?.[0]!=='github')return;pluginBusy=true;try{await aiAPI('github-private',{action:'disconnect',confirm:true},15000);if(g===generation&&epoch===pluginEpoch){githubPrivateMode=false;resetGithubBrowser();await checkGithubAccount()}}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}finally{if(g===generation&&epoch===pluginEpoch)pluginBusy=false}};
+async function startGithubConnection(){
+ if(!session||pluginBusy||!githubAccountState?.ready||githubAccountState.connected||pluginSelected?.[0]!=='github')return;
+ const g=generation,epoch=pluginEpoch,mode=githubAccountState.mode;pluginBusy=true;$('githubAccountConnect').disabled=true;
+ try{
+  if(!await wiseConfirm('Connect only the selected GitHub repository with read-only access?'))return;
+  if(g!==generation||epoch!==pluginEpoch||!session)return;
+  if(mode==='oauth'){
+   const verifier=googleConnectorB64(crypto.getRandomValues(new Uint8Array(32))),challenge=googleConnectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+   const out=await aiAPI('github-private',{action:'start',confirm:true,challenge},18000);
+   if(g!==generation||epoch!==pluginEpoch)return;
+   const u=new URL(out.url);if(u.origin!=='https://github.com'||u.pathname!=='/login/oauth/authorize')throw Error('Invalid GitHub authorization URL');
+   sessionStorage.setItem('wise-github-verifier',JSON.stringify({owner:userId(),verifier,at:Date.now()}));location.assign(u.href);
+  }else{await aiAPI('github-private',{action:'connect',confirm:true},20000);if(g===generation&&epoch===pluginEpoch)await checkGithubAccount()}
+ }catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}
+ finally{if(g===generation&&epoch===pluginEpoch){pluginBusy=false;$('githubAccountConnect').disabled=false}}
+}
+$('githubAccountConnect').onclick=()=>void startGithubConnection();
+async function finishGithubConnector(g){
+ let pending,verifier;try{const raw=sessionStorage.getItem('wise-github-return');if(!raw)return;sessionStorage.removeItem('wise-github-return');pending=JSON.parse(raw);verifier=JSON.parse(sessionStorage.getItem('wise-github-verifier')||'null');sessionStorage.removeItem('wise-github-verifier')}catch{return}
+ if(!session||g!==generation||!verifier||verifier.owner!==userId()||Date.now()-verifier.at>600000){status('GitHub authorization expired. Connect again.');return}
+ let message='GitHub authorization canceled or denied.';
+ if(!pending.error)try{const out=await aiAPI('github-private',{action:'finish',code:pending.code,state:pending.state,verifier:verifier.verifier},45000);if(!out.connected)throw Error('GitHub connection incomplete.');message='GitHub connected · Read only.'}catch(e){message=e.message}
+ if(g!==generation)return;status(message);
+ if(!busy&&!devBusy){if(!$('connectedDialog').open)openConnectedApps();const app=WISE_PLUGINS.find(x=>x[0]==='github');if(app&&$('connectedDialog').open){pluginOpen(app);const epoch=pluginEpoch;await checkGithubAccount();if(g===generation&&epoch===pluginEpoch&&!githubAccountState?.connected)$('githubAccountStatus').textContent=message;}}
+}
+$('githubAccountDisconnect').onclick=async()=>{if(!session||pluginBusy||!await wiseConfirm('Disconnect WISE AI locally? Remove authorization in GitHub settings too. For legacy tokens, remove the Cloudflare secret separately.'))return;const g=generation,epoch=pluginEpoch;if(pluginSelected?.[0]!=='github')return;pluginBusy=true;try{await aiAPI('github-private',{action:'disconnect',confirm:true},15000);if(g===generation&&epoch===pluginEpoch){githubPrivateMode=false;resetGithubBrowser();await checkGithubAccount()}}catch(e){if(g===generation&&epoch===pluginEpoch)$('githubAccountStatus').textContent=e.message}finally{if(g===generation&&epoch===pluginEpoch)pluginBusy=false}};
 $('githubAccountBrowse').onclick=()=>{if(!githubAccountState?.connected||connectBusy||pluginBusy)return;const repo=githubAccountState.repo;resetGithubBrowser();githubPrivateMode=true;readConnectedRepo(repo)};
 $('connectBack').onclick=()=>readConnectedRepo(connectRepo,connectPath.split('/').slice(0,-1).join('/'));
 $('connectClose').onclick=()=>closeConnectedApps();
