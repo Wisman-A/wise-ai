@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.46';
+const APP_VERSION='0.8.47';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1055,6 +1055,7 @@ async function checkGithubAccount(){const g=generation,epoch=pluginEpoch;try{con
 
 function pluginPins(){const defaults=['github','wikipedia','openlibrary','pypi','binance','dexscreener','frankfurter'];try{const v=JSON.parse(localStorage.getItem('wise-plugin-pins-'+userId())||'null');if(Array.isArray(v))return v.filter(id=>WISE_PLUGINS.some(x=>x[0]===id&&pluginCanPin(x)))}catch{}return defaults}
 function pluginPin(id,on){const pins=new Set(pluginPins());on?pins.add(id):pins.delete(id);try{localStorage.setItem('wise-plugin-pins-'+userId(),JSON.stringify([...pins]))}catch{return false}return true}
+const WISE_PLUGIN_ACTION_MARKS={"next":"<svg class=\"ui-icon wise-nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg>","plus":"<svg class=\"ui-icon wise-nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5.5v13m-6.5-6.5h13\"/></svg>","external":"<svg class=\"ui-icon wise-nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13 5h6v6m0-6-9 9\"/><path d=\"M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5\"/></svg>"};
 function pluginRender(){
  const q=$('pluginSearch').value.trim().toLowerCase(),pins=[...new Set([...Object.keys(pluginConnectionMap).filter(id=>pluginConnectionMap[id]?.connected),...pluginPins()])],installed=$('pluginInstalled'),list=$('pluginList');installed.replaceChildren();list.replaceChildren();
  $('pluginInstalledSection').hidden=!!q;$('pluginInstalled').hidden=pluginInstalledOnly;$('pluginListTitle').textContent=pluginInstalledOnly?'Installed & connected':q?'Search results':$('pluginCategory').value||'Popular';
@@ -1063,7 +1064,7 @@ function pluginRender(){
  const category=$('pluginCategory').value;const entries=WISE_PLUGINS.filter(x=>(!pluginInstalledOnly||pins.includes(x[0]))&&(!category||x[4]===category)&&(!q||x.slice(0,5).join(' ').toLowerCase().includes(q)));
  for(const app of entries){
   const row=document.createElement('div');row.className='plugin-row';const main=document.createElement('button');main.type='button';main.className='plugin-main';main.append(pluginIcon(app));const info=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=app[1];desc.textContent=app[2];const state=document.createElement('small');state.className='plugin-state';state.dataset.state=pluginConnectionMap[app[0]]?.connected?'connected':app[5]?'public':pluginCanPin(app)?'setup':'website';state.textContent=pluginStatus(app);info.append(name,desc,state);main.append(info);main.onclick=()=>pluginOpen(app);
-  const action=document.createElement('button');action.type='button';action.className='plugin-action';action.textContent=pins.includes(app[0])?'›':app[5]||pluginCanPin(app)?'+':'↗';action.setAttribute('aria-label',(pins.includes(app[0])?'Open ':'View ')+app[1]);action.onclick=()=>pluginOpen(app);row.append(main,action);list.append(row)
+  const action=document.createElement('button');action.type='button';action.className='plugin-action';action.innerHTML=WISE_PLUGIN_ACTION_MARKS[pins.includes(app[0])?'next':app[5]||pluginCanPin(app)?'plus':'external'];action.setAttribute('aria-label',(pins.includes(app[0])?'Open ':'View ')+app[1]);action.onclick=()=>pluginOpen(app);row.append(main,action);list.append(row)
  }
  $('pluginEmpty').hidden=entries.length>0;
 }
