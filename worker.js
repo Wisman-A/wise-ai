@@ -719,18 +719,36 @@ function marketIndicators(candles){
  let rsi=null;if(n>=15){let g=0,l=0;for(let i=1;i<=14;i++){const d=closes[i]-closes[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}g/=14;l/=14;for(let i=15;i<n;i++){const d=closes[i]-closes[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}rsi=l===0?(g===0?50:100):100-100/(1+g/l)}
  const recent=candles.slice(-20);return {close:last,sma20:sma(20),sma50:sma(50),rsi14:rsi,high20:Math.max(...recent.map(c=>c.high)),low20:Math.min(...recent.map(c=>c.low)),volume20:recent.reduce((a,c)=>a+c.volume,0),change:n>=2?(last/closes[0]-1)*100:null}
 }
+class MarketReadError extends Error{constructor(code,message){super(message);this.code=code}}
+async function binanceMarketRead(symbol,interval){
+ const url='https://data-api.binance.vision/api/v3/klines?symbol='+symbol+'&interval='+interval+'&limit=101';
+ let r;try{r=await fetch(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{throw new MarketReadError('network','Binance market data connection timed out or failed. Try again.')}
+ if(!r.ok){
+  if(r.status===429||r.status===418)throw new MarketReadError('limit','Binance rate limit reached. Retry later.');
+  if(r.status===451||r.status===403)throw new MarketReadError('restricted','Binance market data is unavailable from this server location or access is restricted.');
+  if(r.status===400){let err=null;try{err=await r.json()}catch{}if(err?.code===-1121)throw new MarketReadError('symbol','Binance Spot does not recognize '+symbol+'.');}
+  throw new MarketReadError('provider','Binance market data service returned an error. Try again.');
+ }
+ return r;
+}
 async function readMarketPlugin(data){
- const p=marketRequest(data);let url;
- if(p.app==='binance')url='https://data-api.binance.vision/api/v3/klines?symbol='+p.symbol+'&interval='+p.interval+'&limit=101';
+ const p=marketRequest(data);let url,r,requestedSymbol=p.symbol,substitute=false;
+ if(p.app==='binance'){
+  try{r=await binanceMarketRead(p.symbol,p.interval)}catch(e){
+   // Only a confirmed invalid-symbol error can trigger this documented proxy; never bypass rate limits or location restrictions.
+   if(e.code!=='symbol'||! /^(?:BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|SUI|TRX|DOT|LTC)USD$/.test(p.symbol))throw e;
+   p.symbol+='T';r=await binanceMarketRead(p.symbol,p.interval);substitute=true;
+  }
+ }
  if(p.app==='dexscreener')url='https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(p.q);
  if(p.app==='frankfurter'){const start=new Date(Date.now()-45*86400000).toISOString().slice(0,10);url='https://api.frankfurter.dev/v1/'+start+'..?base='+p.base+'&symbols='+p.quote}
- const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'WISE-AI-Market-Reader/1.0'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r)r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'WISE-AI-Market-Reader/1.0'},redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw Error(r.status===429?'Provider request limit reached.':'Public provider unavailable or symbol unsupported.');
  const raw=await r.text();if(raw.length>2000000)throw Error('Provider result too large.');const body=JSON.parse(raw),now=Date.now(),f=marketFmt;
  if(p.app==='binance'){
   const candles=(Array.isArray(body)?body:[]).slice(-101).filter(x=>Array.isArray(x)&&x.length>=7).map(x=>({time:marketNumber(x[0]),open:marketNumber(x[1]),high:marketNumber(x[2]),low:marketNumber(x[3]),close:marketNumber(x[4]),volume:marketNumber(x[5]),end:marketNumber(x[6])})).filter(x=>Object.values(x).every(Number.isFinite)&&x.end<now&&x.time>=0&&x.time<x.end&&x.open>0&&x.close>0&&x.low>0&&x.high>=Math.max(x.open,x.close)&&x.low<=Math.min(x.open,x.close)&&x.volume>=0).sort((a,b)=>a.time-b.time).filter((x,i,all)=>i===0||x.time>all[i-1].time).slice(-100);
-  if(candles.length<20)throw Error('No public market history sufficient for indicators.');
-  const m=marketIndicators(candles),last=candles.at(-1);return {items:[{title:p.symbol+' · '+p.interval+' · Binance Spot',description:'Closed candle: '+new Date(last.end).toISOString()+'\nClose '+f(m.close)+' · RSI(14) '+f(m.rsi14)+'\nSMA20 '+f(m.sma20)+' · SMA50 '+f(m.sma50)+'\n20-candle high '+f(m.high20)+' · low '+f(m.low20)+'\n20-candle volume '+f(m.volume20)+' (base asset)\nChange over '+candles.length+' closed candles: '+f(m.change)+'%\nSnapshot only; no trade signal.',url:'https://www.binance.com/en/markets'}],chart:{kind:'candles',label:p.symbol+' '+p.interval+' · closed spot candles',points:candles.slice(-60)},asOf:new Date(last.end).toISOString()}
+  if(candles.length<20)throw new MarketReadError('history','Not enough valid closed candles for analysis.');
+  const m=marketIndicators(candles),last=candles.at(-1);return {items:[{title:p.symbol+' · '+p.interval+' · Binance Spot',description:(substitute?'Requested '+requestedSymbol+' is unavailable on Binance Spot. Showing '+p.symbol+' as an alternative only: USDT is not USD or your broker quote.\n':'')+'Closed candle: '+new Date(last.end).toISOString()+'\nClose '+f(m.close)+' · RSI(14) '+f(m.rsi14)+'\nSMA20 '+f(m.sma20)+' · SMA50 '+f(m.sma50)+'\n20-candle high '+f(m.high20)+' · low '+f(m.low20)+'\n20-candle volume '+f(m.volume20)+' (base asset)\nChange over '+candles.length+' closed candles: '+f(m.change)+'%\nSnapshot only; no trade signal.',url:'https://www.binance.com/en/markets'}],chart:{kind:'candles',label:p.symbol+' '+p.interval+' · closed spot candles',points:candles.slice(-60)},asOf:new Date(last.end).toISOString()}
  }
  if(p.app==='frankfurter'){
   if(body.base!==p.base||!body.rates||typeof body.rates!=='object')throw Error('No public rates found for this currency pair.');
@@ -830,7 +848,9 @@ function connectorCallback(req,url){
  return new Response('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><body>Returning to WISE AI…<script nonce="'+nonce+'">'+script+'</script>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 function marketChatInput(value){
- const m=value.match(/^\/market\s+(binance|dexscreener|frankfurter)\s+([^\n]+)$/i);if(!m)return null;const app=m[1].toLowerCase(),pieces=m[2].trim().split(/\s+/),interval=app==='binance'&&MARKET_INTERVALS.includes(pieces.at(-1))?pieces.pop():'15m';return {app,query:pieces.join(' '),interval};
+ const m=value.match(/^\/market\s+(binance|dexscreener|frankfurter)\s+([^\n]+)$/i);if(!m)return null;const app=m[1].toLowerCase(),pieces=m[2].trim().split(/\s+/);let interval='15m';
+ if(app==='binance'&&pieces.length>1){const tf=pieces.at(-1),mapped=({M1:'1m',M5:'5m',M15:'15m',M30:'30m',H1:'1h',H4:'4h',D1:'1d'})[tf.toUpperCase()]||tf.toLowerCase();if(MARKET_INTERVALS.includes(mapped)){interval=mapped;pieces.pop()}else if(/^(?:\d+[mhdw]|[mhdw]\d+)$/i.test(tf)){interval=mapped;pieces.pop()}}
+ return {app,query:pieces.join(' '),interval};
 }
 async function marketChatAnswer(env,input){
  const data=await readMarketPlugin(input);const items=data.items||[];if(!items.length)return {content:'Hakuna data ya soko iliyopatikana. / No market data found.',model:'WISE Market · Read only'};
@@ -949,7 +969,10 @@ async function aiRoute(req,env,url){
  if(/^\/image\b/i.test(rows[0].content)&&(!/^\/image\s+\S/i.test(rows[0].content)||rows[0].content.length>2055))return response({error:'Enter an image description of up to 2048 characters.'},400);
  if(/^\/market\b/i.test(rows[0].content)){
   const input=marketChatInput(rows[0].content);if(!input)return response({error:'Use /market binance BTCUSDT 15m, /market dexscreener SOL/USDC, or /market frankfurter EUR/USD.'},400);
-  let output;try{marketRequest(input);output=await marketChatAnswer(env,input)}catch{return response({error:'Market data unavailable or symbol unsupported. No trade was placed.'},503)}
+  let output;try{marketRequest(input);output=await marketChatAnswer(env,input)}catch(e){
+  const message=e instanceof MarketReadError?e.message:/^(?:Use a spot symbol|Unsupported timeframe|Enter a public market symbol|Use a currency pair|Use a public token)/.test(String(e.message))?e.message:'Public market data is temporarily unavailable. Try again.';
+  output={content:message+'\n\n'+(input.app==='binance'?'Example: /market binance BTCUSDT 30m\n':'')+'No trade was placed. No price data was invented.',model:'WISE Market · Read only'};
+ }
   const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?output:{user_id:user.id,chat_id:chatId,role:'assistant',...output}),signal:AbortSignal.timeout(15000)});
   if(!saved.ok)return response({error:'Market analysis could not be saved.'},503);const list=await saved.json();if(!list?.[0]?.id)return response({error:'Market analysis could not be saved.'},503);return response({message:list[0],model:output.model});
  }
