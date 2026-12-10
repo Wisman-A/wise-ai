@@ -263,3 +263,19 @@ html[data-theme=light] #connectedDialog .plugin-logo.source-icon{
 html[data-theme=light] #connectedDialog .plugin-logo.source-icon::after{
   border-top-color:rgba(255,255,255,.85);border-bottom-color:rgba(65,78,98,.045);
 }
+
+/* Consistent WISE navigation controls; preserve layouts, native tool tiles and app logos. */
+.wise-nav-icon{width:23px;height:23px;stroke-width:1.65;flex:none;display:block;pointer-events:none}
+button:has(>.wise-nav-icon):not(:has(>span)){justify-content:center;align-items:center}
+#connectedDialog .plugin-header button,body[data-page=more] #menu,body[data-page=more] #moreSettings,body[data-page=dot] #menu{border:1px solid color-mix(in srgb,var(--fg) 15%,var(--bg));background:linear-gradient(150deg,color-mix(in srgb,var(--fg) 6%,var(--bg)),var(--bg));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 6%,transparent);width:44px;height:44px;padding:0;border-radius:15px;justify-content:center;align-items:center}
+#connectedDialog .plugin-header .wise-nav-icon,#moreSettings .wise-nav-icon,#menu .wise-nav-icon{width:23px;height:23px;stroke-width:1.65}
+.main-bottom,.plugin-nav{display:flex;align-items:center;justify-content:space-around;gap:8px;padding:5px 18px max(9px,env(safe-area-inset-bottom));background:var(--bg)}
+.main-bottom button,.plugin-nav button{display:flex;justify-content:center;align-items:center;position:relative;flex:0 1 96px;min-width:48px;width:clamp(48px,22vw,96px);height:44px;min-height:44px;border:1px solid transparent;border-radius:16px;padding:0;background:transparent;color:var(--muted);gap:0}
+.main-bottom button[aria-current=page],.plugin-nav button[aria-current=page]{background:linear-gradient(150deg,color-mix(in srgb,var(--fg) 10%,var(--bg)),color-mix(in srgb,var(--fg) 4%,var(--bg)));color:var(--fg);border-color:color-mix(in srgb,var(--fg) 15%,var(--bg));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 8%,transparent)}
+.main-bottom .wise-nav-icon,.plugin-nav .wise-nav-icon{width:25px;height:25px;stroke-width:1.65}
+.main-bottom button[aria-current=page] .wise-nav-icon,.plugin-nav button[aria-current=page] .wise-nav-icon{stroke-width:1.85}
+.main-bottom button[aria-current=page] .wise-nav-icon rect,.plugin-nav button[aria-current=page] .wise-nav-icon rect{fill:currentColor;stroke:none}
+#connectedDialog .plugin-action{justify-content:center;align-items:center;min-height:44px;padding:8px;color:var(--muted)}
+#connectedDialog .plugin-action .wise-nav-icon{width:20px;height:20px;stroke-width:1.65}
+button:has(>.wise-nav-icon):focus-visible{outline:2px solid var(--muted);outline-offset:3px}
+@media(max-width:340px){.main-bottom,.plugin-nav{padding-inline:12px;gap:5px}}
