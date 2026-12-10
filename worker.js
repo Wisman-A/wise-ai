@@ -659,7 +659,7 @@ const GITHUB_CALLBACK='https://wise-ai.wismanangelo.workers.dev/api/connect/gith
 function githubAppConfig(env){
  const repo=String(env.WISE_GITHUB_REPOSITORY||'').trim(),id=String(env.WISE_GITHUB_APP_CLIENT_ID||'').trim(),secret=String(env.WISE_GITHUB_APP_CLIENT_SECRET||'').trim();
  try{publicRepoInput({repo,path:''})}catch{return null}
- return env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&env.WISE_CONNECTOR_KV&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')&&/^Iv1\.[a-zA-Z0-9]+$|^Ov23[a-zA-Z0-9]+$/.test(id)&&secret.length>=20?{repo,id,secret}:null;
+ return env.WISE_CONNECTOR_FREE_CONFIRMED==='true'&&env.WISE_CONNECTOR_KV&&/^[0-9a-f]{64}$/i.test(env.WISE_CONNECTOR_ENCRYPTION_KEY||'')&&/^(?:Iv1\.|Iv23)[a-zA-Z0-9]+$/.test(id)&&secret.length>=20?{repo,id,secret}:null;
 }
 const githubOAuthKey=user=>'github-app:'+user.id;
 const githubOAuthContext=user=>'wise-github-app:'+user.id;
@@ -668,6 +668,20 @@ async function githubOAuthExchange(config,fields){
  const d=await r.json();
  if(!r.ok||d.error||!/^ghu_[A-Za-z0-9_]+$/.test(d.access_token||'')||!/^ghr_[A-Za-z0-9_]+$/.test(d.refresh_token||'')||!Number.isFinite(Number(d.expires_in))||Number(d.expires_in)<=0||Number(d.expires_in)>86400||String(d.scope||'').trim())throw Error('GitHub App authorization failed. Check expiring user tokens and app permissions.');
  return {access:d.access_token,refresh:d.refresh_token,expires:Date.now()+Number(d.expires_in)*1000,repo:config.repo,client:config.id};
+}
+async function githubVerifyInstallation(config,token){
+ const get=async path=>{const r=await fetch('https://api.github.com'+path,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'User-Agent':'WISE-AI-GitHub-App','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('GitHub App installation could not be verified.');return r.json()};
+ const d=await get('/user/installations?per_page=30');
+ const installs=(Array.isArray(d.installations)?d.installations:[]).slice(0,30);
+ const owner=config.repo.split('/')[0].toLowerCase();
+ for(const i of installs){
+  if(!Number.isSafeInteger(i.id)||i.id<=0||String(i.account?.login||'').toLowerCase()!==owner||i.suspended_at||i.repository_selection!=='selected')continue;
+  const p=i.permissions||{};
+  if(p.contents!=='read'||p.metadata!=='read'||Object.entries(p).some(([k,v])=>!['contents','metadata'].includes(k)&&v!=='none'))continue;
+  const r=await get('/user/installations/'+i.id+'/repositories?per_page=100');
+  if((Array.isArray(r.repositories)?r.repositories:[]).some(x=>String(x.full_name||'').toLowerCase()===config.repo.toLowerCase()))return true;
+ }
+ throw Error('GitHub App must be installed on the selected repository with Contents and Metadata read-only permissions.');
 }
 async function githubOAuthStored(env,user,config){
  const raw=await env.WISE_CONNECTOR_KV.get(githubOAuthKey(user));if(!raw)return null;
@@ -680,7 +694,7 @@ async function githubOAuthAccess(env,user,config){
  const d=await githubOAuthStored(env,user,config);if(!d)throw Error('GitHub App is not connected.');
  if(d.expires>Date.now()+60000)return {repo:config.repo,token:d.access};
  const key=githubOAuthKey(user);if(githubRefreshInFlight.has(key))return githubRefreshInFlight.get(key);
- const task=(async()=>{const fresh=await githubOAuthExchange(config,{grant_type:'refresh_token',refresh_token:d.refresh});await env.WISE_CONNECTOR_KV.put(key,await connectorSeal(env,fresh,githubOAuthContext(user)));return {repo:config.repo,token:fresh.access}})();
+ const task=(async()=>{const fresh=await githubOAuthExchange(config,{grant_type:'refresh_token',refresh_token:d.refresh});await githubVerifyInstallation(config,fresh.access);await env.WISE_CONNECTOR_KV.put(key,await connectorSeal(env,fresh,githubOAuthContext(user)));return {repo:config.repo,token:fresh.access}})();
  githubRefreshInFlight.set(key,task);try{return await task}finally{githubRefreshInFlight.delete(key)}
 }
 async function githubPrivateStatus(env,user){
@@ -719,6 +733,7 @@ async function githubPrivateAction(req,env,user){
   const challenge=connectorB64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.verifier))));
   if(s.uid!==user.id||s.client!==app.id||s.repo!==app.repo||s.exp<Date.now()||s.challenge!==challenge||(await githubPrivateStatus(env,user)).connected)return response({error:'GitHub authorization expired or mismatched'},409);
   const token=await githubOAuthExchange(app,{code:data.code,redirect_uri:GITHUB_CALLBACK,code_verifier:data.verifier});
+  await githubVerifyInstallation(app,token.access);
   const tree=await githubTreeRead({repo:app.repo,token:token.access});
   if(tree.kind!=='directory')throw Error('GitHub selected repository not accessible. Install the registered GitHub App on the selected repository first.');
   await env.WISE_CONNECTOR_KV.put(githubOAuthKey(user),await connectorSeal(env,token,githubOAuthContext(user)));
