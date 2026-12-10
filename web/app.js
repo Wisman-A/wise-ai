@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.56';
+const APP_VERSION='0.8.57';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -145,7 +145,7 @@ $('wiseActionAccept').onclick=()=>finishWiseDialog($('wiseActionInput').hidden?t
 $('wiseActionDialog').addEventListener('cancel',e=>{e.preventDefault();finishWiseDialog(null)});
 $('wiseActionInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('wiseActionAccept').click()}});
 
-function clearSession(message='',initial=false){closeConnectedApps(true);closeHosting(true);closeProjectBuilder(true);closeDeveloper(true);setAgentMode(false);pendingEdit=null;closeImageViewer();setImageNext(false);chatImageCache.clear();if(wiseDialogResolve)finishWiseDialog(null);webConsentOnce=false;if($('webConsentDialog').open)$('webConsentDialog').close();openrouterEnabled=false;routerOnce=false;geminiTextEnabled=false;if($('routerDialog').open)$('routerDialog').close();clearMedia();closeManage();showArchivedChats=false;showArchivedProjects=false;closeBlueprint();searchEnabled=false;setSearchNext(false);memoryRows=[];memoryOn=false;memoryBusy=false;$('memoryInput').value='';if($('memoryDialog').open)$('memoryDialog').close();clearTimeout(bootRetryTimer);bootMode=initial;if(!initial)$('wiseSplash').hidden=true;endVoiceCall();homeView=null;dotView=null;lastChatPage='home';toolSearchReset();$('toolNotice').hidden=true;closeResponseOptions();voiceConversation=false;$('voiceMode').setAttribute('aria-pressed','false');feedback.clear();stopSpeaking();closeImages();replyLanguages.clear();aiEnabled=false;stopDictation();setPage('home');generation++;session=null;clearTimeout(expiryTimer);projects=[];chats=[];messages=[];active=null;project=null;busy=false;$('sidebar').hidden=true;document.querySelector('main').hidden=true;$('ownerGate').hidden=initial;$('prompt').value='';$('search').value='';$('loginPassword').value='';$('messages').replaceChildren();$('history').replaceChildren();$('projects').replaceChildren();$('loginError').textContent=message;sidebar(false)}
+function clearSession(message='',initial=false){closeWebsitePreview();closeConnectedApps(true);closeHosting(true);closeProjectBuilder(true);closeDeveloper(true);setAgentMode(false);pendingEdit=null;closeImageViewer();setImageNext(false);chatImageCache.clear();if(wiseDialogResolve)finishWiseDialog(null);webConsentOnce=false;if($('webConsentDialog').open)$('webConsentDialog').close();openrouterEnabled=false;routerOnce=false;geminiTextEnabled=false;if($('routerDialog').open)$('routerDialog').close();clearMedia();closeManage();showArchivedChats=false;showArchivedProjects=false;closeBlueprint();searchEnabled=false;setSearchNext(false);memoryRows=[];memoryOn=false;memoryBusy=false;$('memoryInput').value='';if($('memoryDialog').open)$('memoryDialog').close();clearTimeout(bootRetryTimer);bootMode=initial;if(!initial)$('wiseSplash').hidden=true;endVoiceCall();homeView=null;dotView=null;lastChatPage='home';toolSearchReset();$('toolNotice').hidden=true;closeResponseOptions();voiceConversation=false;$('voiceMode').setAttribute('aria-pressed','false');feedback.clear();stopSpeaking();closeImages();replyLanguages.clear();aiEnabled=false;stopDictation();setPage('home');generation++;session=null;clearTimeout(expiryTimer);projects=[];chats=[];messages=[];active=null;project=null;busy=false;$('sidebar').hidden=true;document.querySelector('main').hidden=true;$('ownerGate').hidden=initial;$('prompt').value='';$('search').value='';$('loginPassword').value='';$('messages').replaceChildren();$('history').replaceChildren();$('projects').replaceChildren();$('loginError').textContent=message;sidebar(false)}
 const mobile=matchMedia('(max-width:700px)');
 function sidebar(open){open=Boolean(session&&open&&mobile.matches);document.body.classList.toggle('open',open);if(open)showSide('home');$('shade').hidden=!open;$('menu').setAttribute('aria-expanded',String(open));$('sidebar').inert=mobile.matches&&!open;document.querySelector('main').inert=open}
 mobile.addEventListener('change',()=>sidebar(false));
@@ -724,7 +724,7 @@ function renderProjectArtifact(el,m,a){
  const card=document.createElement('section');card.className='live-artifact';
  const title=document.createElement('strong');title.textContent='Full-stack project starter';
  const summary=document.createElement('p');summary.textContent=a.summary;
- const note=document.createElement('small');note.textContent='Generated source files · not compiled, executed or deployed. Preview is static frontend only. Review code before running.';
+ const note=document.createElement('small');note.textContent='Generated source files · not compiled or deployed. Open website to try the isolated frontend demo when available. Backend is not running.';
  const controls=document.createElement('div');controls.className='live-artifact-actions';
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b};
  const list=document.createElement('select');list.setAttribute('aria-label','Project source file');
@@ -733,6 +733,8 @@ function renderProjectArtifact(el,m,a){
  list.onchange=()=>{code.textContent=a.files.find(f=>f.path===list.value)?.code||'';code.hidden=false};
  btn('Code',()=>{code.hidden=!code.hidden});
  const frame=document.createElement('iframe');frame.title='Static project frontend preview';frame.setAttribute('sandbox','');frame.setAttribute('credentialless','');frame.referrerPolicy='no-referrer';frame.hidden=true;
+ const demo=a.files.find(f=>f.path.toLowerCase()==='preview.html');
+ if(a.files.some(f=>/\.html$/i.test(f.path)))btn('Open website',()=>{try{if(demo){const artifact={html:demo.code};openWebsitePreview('Full-stack demo',liveArtifactDocument(artifact,false),liveArtifactDocument(artifact,true))}else openWebsitePreview('Full-stack static preview',pbStaticPreview(a.files))}catch(e){status(e.message)}});
  if(a.files.some(f=>/\.html$/i.test(f.path)))btn('Preview',()=>{if(!frame.hidden){frame.hidden=true;frame.removeAttribute('srcdoc');return}try{frame.srcdoc=pbStaticPreview(a.files);frame.hidden=false}catch(e){status(e.message)}});
  btn('Export ZIP',()=>{try{const url=URL.createObjectURL(pbZip(a.files)),link=document.createElement('a');link.href=url;link.download='wise-full-stack.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){status(e.message||'Export failed')}});
  btn('Open in Project Builder',async()=>{if(!session||busy||pbBusy)return;const g=generation,chat=active;if(pbDirty&&!await wiseConfirm('Replace the unsaved Project Builder draft with these generated files?'))return;if(g!==generation||chat!==active||!session||busy||pbBusy)return;pbUndo=pbFiles.map(f=>({...f}));pbFiles=pbValidate(a.files);pbSelected=pbFiles[0].path;$('pbName').value='wise-full-stack';$('pbTask').value='';pbChanged();openProjectBuilder();pbStatus('Imported project · review before running.');});
@@ -750,6 +752,7 @@ function websiteRequest(q,previous=false){
  if(/^\//.test(t)||/\b(?:jinsi ya|how to|how do|explain|maelezo ya|what is|ni nini|tafuta|search|picha ya|screenshot)\b/i.test(t))return null;
  const creation=/^(?:(?:naomba|tafadhali|please|nataka)\s+)*(?:nitengenezee|tengeneza|nijengee|jenga|unda|create|build|make|generate|design|develop)\b/i.test(t);
  if(creation&&/\b(?:website|web\s*site|web\s*app|web\s*page|tovuti|landing page|dashboard|html app|mfumo wa mtandao|mfumo wa kusajili)\b/i.test(t))return '/website '+t;
+ if(/\b(?:mfano|demo|prototype|preview|example)\b/i.test(t)&&/\b(?:website|web\s*app|tovuti|dashboard)\b/i.test(t)&&/\b(?:inayofanya kazi|inavyofanya kazi|inavofanya kazi|interactive|working|fungua ndani|open inside|live demo)\b/i.test(t))return '/website '+t;
  if(previous&&/^(?:(?:naomba|tafadhali|sasa|please|nataka)\s+)*(?:badili(?:sha)?|ibadili(?:she)?|rekebisha|boresha|ongeza|ondoa|weka|iweke|ifanye|iwe|change|update|improve|add|remove|make it|redesign)\b/i.test(t)&&!/\b(?:picha|image|habari|news)\b/i.test(t))return '/website-edit '+t;
  return null;
 }
@@ -766,6 +769,27 @@ function liveArtifactDocument(artifact,interactive=false){
  const policy="default-src 'none'; script-src "+(interactive?"'unsafe-inline'":"'none'")+"; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; font-src 'none'; media-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;margin:0}</style></head><body>'+template.innerHTML+'</body></html>';
 }
+let websitePreviewDialog=null;
+function closeWebsitePreview(){
+ const d=websitePreviewDialog;if(!d)return;websitePreviewDialog=null;
+ const f=d.querySelector('iframe');if(f){f.removeAttribute('srcdoc');f.remove()}
+ if(d.open)d.close();d.remove();
+}
+function openWebsitePreview(title,staticDoc,interactiveDoc=null){
+ if(!session||busy)return;closeWebsitePreview();
+ const d=document.createElement('dialog');d.className='wise-website-preview';d.setAttribute('aria-label','Website preview');websitePreviewDialog=d;
+ const bar=document.createElement('header');bar.className='wise-preview-bar';
+ const name=document.createElement('strong');name.textContent=String(title||'Website preview').slice(0,120);
+ const controls=document.createElement('div');controls.className='wise-preview-controls';
+ const frame=document.createElement('iframe');frame.title='Isolated website demo';frame.setAttribute('sandbox','');frame.setAttribute('credentialless','');frame.referrerPolicy='no-referrer';
+ const note=document.createElement('small');note.className='wise-preview-note';note.textContent=interactiveDoc?'Example only. No real backend. Start interactive demo to try buttons and animations. Do not enter real personal data or passwords.':'Static frontend example only. No backend or interactive JavaScript.';
+ let running=false;
+ const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b};
+ if(interactiveDoc){const run=btn('Start demo',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=running?interactiveDoc:staticDoc;run.textContent=running?'Stop demo':'Start demo';});}
+ btn('Close',closeWebsitePreview);
+ bar.append(name,controls);d.append(bar,note,frame);d.addEventListener('cancel',e=>{e.preventDefault();closeWebsitePreview()});d.addEventListener('close',()=>{if(websitePreviewDialog===d)closeWebsitePreview()});
+ document.body.append(d);frame.srcdoc=staticDoc;d.showModal();
+}
 function renderLiveArtifact(el,m,a){
  const card=document.createElement('section');card.className='live-artifact';
  const title=document.createElement('strong');title.textContent=a.title||'Website prototype';
@@ -774,6 +798,7 @@ function renderLiveArtifact(el,m,a){
  const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b};
  const frame=document.createElement('iframe');frame.title='WISE website preview';frame.setAttribute('sandbox','');frame.setAttribute('credentialless','');frame.referrerPolicy='no-referrer';frame.loading='lazy';frame.hidden=messages.filter(x=>x.role==='assistant'&&readLiveArtifact(x.content)).at(-1)?.id!==m.id;let running=false;if(!frame.hidden)frame.srcdoc=liveArtifactDocument(a,false);
  const code=document.createElement('pre');code.className='answer-code';code.textContent=a.html;code.hidden=true;
+ btn('Open website',()=>openWebsitePreview(a.title,liveArtifactDocument(a,false),liveArtifactDocument(a,true)));
  const preview=btn('Run preview',()=>{running=!running;frame.setAttribute('sandbox',running?'allow-scripts':'');frame.srcdoc=liveArtifactDocument(a,running);frame.hidden=false;code.hidden=true;preview.textContent=running?'Stop preview':'Run preview'});
  btn('Code',()=>{code.hidden=!code.hidden});
  btn('Edit',()=>{if(!session||busy||messages.filter(x=>x.role==='assistant').filter(x=>readLiveArtifact(x.content)).at(-1)?.id!==m.id){status('Open the latest website in this chat to edit it.');return}const p=$('prompt');p.value='/website-edit ';resizeComposer();p.focus();status('Describe your website changes.')});
@@ -1345,7 +1370,7 @@ $('navDot').onclick=()=>switchWorkspace('dot');
 $('navMore').onclick=()=>switchWorkspace('more');
 $('mic').onclick=async()=>{if(recognition){stopDictation();return}if(!session)return;const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){status('Voice dictation is not supported in this browser. Use your keyboard microphone.');return}if(!voiceConversation&&!await wiseConfirm('Start voice dictation? Your browser may send audio to its speech recognition service.'))return;const r=new Speech();recognition=r;dictationBase=$('prompt').value;dictationGeneration=generation;r.lang='sw-TZ';r.interimResults=true;r.continuous=false;r.onresult=e=>{if(recognition!==r||generation!==dictationGeneration||!session)return;const spoken=Array.from(e.results).map(x=>x[0].transcript).join(' ');$('prompt').value=(dictationBase?dictationBase+' ':'')+spoken;resizeComposer()};r.onerror=e=>{if(recognition!==r)return;stopDictation();status('Voice dictation unavailable: '+e.error)};r.onend=()=>{if(recognition===r){recognition=null;$('mic').setAttribute('aria-pressed','false');if(voiceConversation&&session&&generation===dictationGeneration&&$('prompt').value.trim()!==dictationBase.trim()&&$('prompt').value.trim())$('compose').requestSubmit()}};try{r.start();$('mic').setAttribute('aria-pressed','true')}catch{stopDictation();status('Microphone could not start.')}};
 setThemeIcon(document.documentElement.dataset.theme||'dark');
-function safeUpdate(){if($('connectedDialog').open||connectBusy||$('hostingDialog').open||hostingBusy||$('projectBuilderDialog').open||pbDirty||pbBusy||$('developerDialog').open||devDirty||devBusy||agentMode||!$('attachmentMenu').hidden||$('chatImageViewer').open||pendingEdit?.result||pendingMedia||bootMode||$('voiceCall').open||$('memoryDialog').open||$('blueprintDialog').open||$('manageDialog').open)return false;return document.body.dataset.page==='home'&&!$('responseMenu').open&&!$('imageStudio').open&&!speaking&&!recognition&&!busy&&!restoring&&!refreshJob&&document.visibilityState==='visible'&&!$('prompt').value.trim()&&!$('loginPassword').value&&!document.body.classList.contains('open')&&(!document.activeElement?.matches('input,textarea,select')||document.activeElement.id==='prompt')}
+function safeUpdate(){if(websitePreviewDialog?.open||$('connectedDialog').open||connectBusy||$('hostingDialog').open||hostingBusy||$('projectBuilderDialog').open||pbDirty||pbBusy||$('developerDialog').open||devDirty||devBusy||agentMode||!$('attachmentMenu').hidden||$('chatImageViewer').open||pendingEdit?.result||pendingMedia||bootMode||$('voiceCall').open||$('memoryDialog').open||$('blueprintDialog').open||$('manageDialog').open)return false;return document.body.dataset.page==='home'&&!$('responseMenu').open&&!$('imageStudio').open&&!speaking&&!recognition&&!busy&&!restoring&&!refreshJob&&document.visibilityState==='visible'&&!$('prompt').value.trim()&&!$('loginPassword').value&&!document.body.classList.contains('open')&&(!document.activeElement?.matches('input,textarea,select')||document.activeElement.id==='prompt')}
 async function checkUpdate(){if(updateChecking||document.visibilityState!=='visible')return;updateChecking=true;try{const r=await fetch('/version.json?check='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)return;const data=await r.json();updatePending=typeof data.version==='string'&&data.version!==APP_VERSION;if(!updatePending||!safeUpdate())return;const key='wise-reload-'+data.version;try{if(sessionStorage.getItem(key))return;if(session)sessionStorage.setItem('wise-view',JSON.stringify({owner:userId(),active,project}));sessionStorage.setItem(key,'1')}catch{return}const next=new URL(location.href);next.searchParams.set('v',data.version);location.replace(next.href)}catch{}finally{updateChecking=false}}
 function resume(){updateGreetings();if(document.visibilityState!=='visible')return;if(bootMode){if(!busy)restoreSession()}else if(session){renewSession().catch(()=>{});}checkUpdate()}
 document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);setInterval(checkUpdate,30000);window.addEventListener('focus',resume);
