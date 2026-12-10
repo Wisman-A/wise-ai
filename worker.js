@@ -794,7 +794,8 @@ async function goldMarketRead(p,env){
  const b=await marketJSON('https://api.twelvedata.com/time_series?symbol=XAU%2FUSD&interval='+tf+'&timezone=UTC&outputsize=101&order=desc',{Authorization:'apikey '+key});
  if(b.status!=='ok'||b.meta?.symbol!=='XAU/USD'||b.meta?.interval!==tf||!Array.isArray(b.values))throw new MarketReadError('provider','Gold feed unavailable or mismatched. Verify Twelve Data symbol entitlement and quota.');
  // Require documented UTC intraday timestamps. Do not infer a timezone from a local string.
- if(b.meta.exchange_timezone&&b.meta.exchange_timezone!=='UTC'&&b.meta.exchange_timezone!=='Etc/UTC')throw new MarketReadError('history','Gold response timezone is not verified UTC.');
+ // exchange_timezone identifies the exchange, not the requested output timezone. Intraday output uses the explicit UTC request.
+ if(b.meta.timezone&&!['UTC','Etc/UTC'].includes(b.meta.timezone))throw new MarketReadError('history','Gold response output timezone conflicts with UTC.');
  const now=Date.now(),rows=b.values.slice(0,101).filter(x=>/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(x.datetime||'')).map(x=>{const time=Date.parse(x.datetime.replace(' ','T')+'Z');return {time,end:time+period-1,open:marketNumber(x.open),high:marketNumber(x.high),low:marketNumber(x.low),close:marketNumber(x.close)}}).filter(x=>Object.values(x).every(Number.isFinite)&&x.time>0&&x.end<now&&x.low>0&&x.open>0&&x.close>0&&x.low<=Math.min(x.open,x.close)&&x.high>=Math.max(x.open,x.close)).sort((a,b)=>a.time-b.time).filter((x,i,all)=>i===0||x.time>all[i-1].time).slice(-100);
  if(rows.length<20)throw new MarketReadError('history','Not enough valid closed gold candles.');
  const last=rows.at(-1),f=marketFmt,m=marketIndicators(rows.map(x=>({...x,volume:0}))),tr=rows.slice(1).map((x,i)=>Math.max(x.high-x.low,Math.abs(x.high-rows[i].close),Math.abs(x.low-rows[i].close)));let atr=tr.slice(0,14).reduce((a,v)=>a+v,0)/14;for(const v of tr.slice(14))atr=(atr*13+v)/14;
