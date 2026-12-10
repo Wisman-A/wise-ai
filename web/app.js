@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.60';
+const APP_VERSION='0.8.61';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1388,7 +1388,17 @@ const TOOL_ACTION_DEMOS=Object.freeze({
  'Developer Workspace':{label:'CODE WORKSPACE',prompt:'Build a responsive product card.',phases:['Write request','Edit source','Inspect result'],files:[['index.html','<article class="product">\n  <h2>Studio One</h2>\n  <button>Explore</button>\n</article>'],['style.css','.product {\n  display: grid;\n  gap: 12px;\n  border-radius: 20px;\n}'],['app.js','// Example UI interaction\nbutton.onclick = () => {\n  button.textContent = "Selected";\n};']]},
  'Project Builder':{label:'PROJECT BUILDER',prompt:'Build a premium coffee shop website.',phases:['Describe idea','Create files','Try frontend'],files:[['index.html','Responsive storefront'],['style.css','Layout and animation'],['app.js','Sample cart interaction'],['README.md','Project instructions']]},
  'WISE Hosting':{label:'HOSTING WORKFLOW',prompt:'Prepare the sample coffee website.',phases:['Choose project','Prepare deployment','Inspect example link'],files:[]},
- 'Deep Research':{label:'RESEARCH WORKSPACE',prompt:'How can a small café reduce food waste?',phases:['Ask question','Compare evidence','Review sample report'],files:[]}
+ 'Deep Research':{label:'RESEARCH WORKSPACE',prompt:'How can a small café reduce food waste?',phases:['Ask question','Compare evidence','Review sample report'],files:[]},
+ 'WISE Agent':{label:'AGENT WORKFLOW',prompt:'Prepare a launch checklist for a coffee shop.',phases:['Set objective','Run sample plan','Review deliverable'],files:[]},
+ 'Projects':{label:'PROJECT WORKSPACE',prompt:'Organize the Studio Coffee launch.',phases:['Create workspace','Organize conversations','Browse project'],files:[]},
+ 'Scheduled':{label:'SCHEDULE CONCEPT',prompt:'Prepare a weekly planning summary.',phases:['Describe task','Set sample schedule','Review timing'],files:[]},
+ 'Connected Apps':{label:'APP CONNECTIONS',prompt:'Connect a sample workspace with read-only access.',phases:['Choose service','Review permissions','Inspect sample connection'],files:[]},
+ 'Game Studio':{label:'GAME CONCEPT',prompt:'Design a coastal city adventure.',phases:['Imagine the world','Plan game mechanics','Try a mini prototype'],files:[]},
+ 'Cyber Lab':{label:'DEFENSIVE SECURITY',prompt:'Review a fictional workspace security checklist.',phases:['Define scope','Review safeguards','Explore recommendations'],files:[]},
+ 'WISE Connect':{label:'WORKFLOW CONCEPT',prompt:'Connect a fictional project and notification workflow.',phases:['Describe workflow','Link sample steps','Test local flow'],files:[]},
+ 'Social Manager':{label:'SOCIAL CAMPAIGN',prompt:'Plan a coffee launch campaign.',phases:['Set creative brief','Arrange content calendar','Preview sample copy'],files:[]},
+ 'WISE Academy':{label:'LEARNING CONCEPT',prompt:'Learn the basics of website development.',phases:['Choose topic','Explore mini lesson','Try a quiz'],files:[]},
+ 'Customize':{label:'PERSONAL WORKSPACE',prompt:'Explore your ideal WISE workspace.',phases:['Choose preferences','Preview appearance','Adjust sample theme'],files:[]}
 });
 function renderToolActionDemo(panel,name,phase,advance,replay,photoURL){
  const c=TOOL_ACTION_DEMOS[name];if(!c)return;
@@ -1420,6 +1430,36 @@ function renderToolActionDemo(panel,name,phase,advance,replay,photoURL){
  }else if(name==='Deep Research'){
   if(phase===1){for(const x of [['Source A','Inventory tracking'],['Source B','Portion planning'],['Source C','Donation options']])body.append(row(x[0]+' · sample',x[1]));progress('Example synthesis',67);}
   else{body.append(el('strong','wise-demo-report-title','Sample findings'));for(const [title,detail] of [['Track surplus','Measure unused food daily.'],['Plan portions','Adjust preparation to demand.'],['Review weekly','Compare waste before and after.']]){const d=el('details','wise-demo-finding');d.append(el('summary','',title),el('p','',detail));body.append(d)}body.append(el('small','wise-demo-disclosure','Illustrative report, not live research or verified sources.'));}
+ }else if(name==='WISE Agent'){
+  if(phase===1){for(const [i,t] of ['Define launch goals','Draft opening checklist','Review dependencies'].entries())body.append(row('Step '+(i+1),t));progress('Sample plan',70);}
+  else{const tasks=['Confirm opening hours','Prepare sample menu','Review launch announcement'];let done=0;const tally=el('strong','wise-demo-report-title','0 of 3 complete');body.append(tally);for(const t of tasks){const b=button('○ '+t,()=>{const checked=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',String(!checked));b.textContent=(checked?'○ ':'✓ ')+t;done+=checked?-1:1;tally.textContent=done+' of 3 complete'},'wise-demo-choice');b.setAttribute('aria-pressed','false');body.append(b)}}
+ }else if(name==='Projects'){
+  if(phase===1){for(const [i,t] of ['Brand direction','Website brief','Launch plan'].entries())body.append(row('Conversation '+(i+1),t));progress('Example workspace setup',80);}
+  else{const tabs=el('div','wise-demo-tabs'),detail=el('div','wise-demo-prompt','Select a sample conversation.');for(const [title,copy] of [['Brand','Warm colors and a minimal identity.'],['Website','Responsive menu and opening hours.'],['Launch','Prepare an opening-day checklist.']])tabs.append(button(title,()=>{detail.textContent=copy},'wise-demo-tab'));body.append(tabs,detail);}
+ }else if(name==='Scheduled'){
+  if(phase===1){body.append(row('Frequency','Weekly'),row('Day','Monday'),row('Time','08:00 EAT'));progress('Example schedule setup',70);}
+  else{const label=el('div','wise-demo-prompt','Monday · 08:00 EAT');const days=el('div','wise-demo-tabs');for(const day of ['Monday','Wednesday','Friday'])days.append(button(day,()=>{label.textContent=day+' · 08:00 EAT'},'wise-demo-tab'));body.append(label,days,el('small','wise-demo-disclosure','Local timing preview. No reminder or scheduled task is created.'));}
+ }else if(name==='Connected Apps'){
+  if(phase===1){for(const service of ['Google Drive','GitHub','Dropbox'])body.append(row(service,'Read-only example'));progress('Simulated consent review',75);}
+  else{const result=el('div','wise-demo-prompt','Select a sample service to inspect access.');const tabs=el('div','wise-demo-tabs');for(const [app,scope] of [['Drive','File names and metadata'],['GitHub','Selected repository contents'],['Dropbox','App-folder metadata']])tabs.append(button(app,()=>{result.textContent=scope+' · simulated access'},'wise-demo-tab'));body.append(tabs,result,el('small','wise-demo-disclosure','No account connected. Real access requires provider setup and consent.'));}
+ }else if(name==='Game Studio'){
+  if(phase===1){body.append(row('World','Coastal city'),row('Mission','Find the checkpoint'),row('Controls','Move left / right'));progress('Concept layout',75);}
+  else{const track=el('div','wise-demo-game-track');const token=el('span','wise-demo-game-token','●');track.append(token,el('span','wise-demo-game-goal','★'));let pos=0;const result=el('small','wise-demo-disclosure','Move toward the star.');const controls=el('div','wise-demo-tabs');const move=n=>{pos=Math.max(0,Math.min(4,pos+n));track.style.setProperty('--game-pos',(pos*22)+'%');result.textContent=pos===4?'Checkpoint reached · sample complete':'Move toward the star.'};controls.append(button('← Left',()=>move(-1)),button('Right →',()=>move(1)));body.append(track,controls,result);}
+ }else if(name==='Cyber Lab'){
+  if(phase===1){for(const [k,v] of [['Account protection','Review MFA'],['Data protection','Review backup'],['Access control','Review least privilege']])body.append(row(k,v));progress('Fictional checklist',75);}
+  else{const result=el('div','wise-demo-prompt','Choose a defensive recommendation.');const tabs=el('div','wise-demo-tabs');for(const [label,copy] of [['MFA','Enable a second sign-in factor.'],['Backups','Keep tested recovery copies.'],['Access','Grant only required permissions.']])tabs.append(button(label,()=>{result.textContent=copy},'wise-demo-tab'));body.append(tabs,result,el('small','wise-demo-disclosure','No live system scan performed.'));}
+ }else if(name==='WISE Connect'){
+  if(phase===1){body.append(row('Trigger','Sample project updated'),row('Action','Format a status message'),row('Destination','Local preview'));progress('Example workflow',75);}
+  else{const flow=el('div','wise-demo-flow');for(const label of ['Trigger','Format','Preview'])flow.append(el('span','wise-demo-node',label));const result=el('div','wise-demo-prompt','Ready for a local test.');let n=0;body.append(flow,result,button('Run local test',()=>{n++;result.textContent='Sample message '+n+': Project updated.';flow.dataset.complete='true'}));}
+ }else if(name==='Social Manager'){
+  if(phase===1){for(const [day,content] of [['Mon','Launch teaser'],['Wed','Product story'],['Fri','Opening reminder']])body.append(row(day,content));progress('Sample campaign plan',75);}
+  else{const shot=el('div','wise-demo-image');shot.append(photo('wise-demo-image-photo'));const result=el('div','wise-demo-prompt','Meet your new morning ritual.');const tabs=el('div','wise-demo-tabs');for(const [label,copy] of [['Teaser','Something fresh is brewing.'],['Story','Meet your new morning ritual.'],['Launch','Join us for opening day.']])tabs.append(button(label,()=>{result.textContent=copy},'wise-demo-tab'));body.append(shot,tabs,result,el('small','wise-demo-disclosure','Example copy only. Nothing is posted.'));}
+ }else if(name==='WISE Academy'){
+  if(phase===1){body.append(row('HTML','Structure'),row('CSS','Appearance'),row('JavaScript','Behavior'));progress('Sample lesson',75);}
+  else{const result=el('div','wise-demo-prompt','Which language styles a webpage?');const feedback=el('small','wise-demo-disclosure','Choose an answer.');const tabs=el('div','wise-demo-tabs');for(const label of ['HTML','CSS','JavaScript'])tabs.append(button(label,()=>{feedback.textContent=label==='CSS'?'Correct! CSS controls appearance.':'Try again. Think about styling.'},'wise-demo-tab'));body.append(result,tabs,feedback);}
+ }else if(name==='Customize'){
+  if(phase===1){body.append(row('Appearance','Dark / Light'),row('Voice','Available preferences'),row('Scope','Local example'));progress('Preference preview',75);}
+  else{const sample=el('div','wise-demo-theme');sample.append(el('strong','','WISE AI'),el('span','','Your workspace, your way.'));const tabs=el('div','wise-demo-tabs');for(const theme of ['Dark','Light'])tabs.append(button(theme,()=>{sample.dataset.theme=theme.toLowerCase()},'wise-demo-tab'));body.append(sample,tabs,el('small','wise-demo-disclosure','Preview only. Your actual settings are unchanged.'));}
  }
  const foot=el('div','wise-demo-foot');foot.append(el('small','',c.phases[phase]),button(phase===2?'Replay':phase===0?'Run example':'Next step',phase===2?replay:advance));panel.append(foot);
 }
