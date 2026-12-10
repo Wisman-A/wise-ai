@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.51';
+const APP_VERSION='0.8.52';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1040,6 +1040,7 @@ function connectControls(){
  $('githubAccountBrowse').disabled=connectBusy;for(const b of $('githubQuick').querySelectorAll('button'))b.disabled=connectBusy||b.dataset.unreadable==='yes';for(const b of $('connectEntries').querySelectorAll('button'))b.disabled=connectBusy||b.dataset.unreadable==='yes';
 }
 function closeConnectedApps(force=false){
+ $('pluginHealthResult').replaceChildren();
  resetDriveBrowser();resetGithubBrowser();$('pluginPublicSummary').hidden=true;pluginConnectionMap={};githubAccountState=null;githubPrivateMode=false;
  pluginEpoch++;pluginBusy=false;pluginSelected=null;pluginInstalledOnly=false;$('pluginSearch').value='';$('pluginResults').replaceChildren();$('pluginQuery').value='';$('pluginDetail').hidden=true;$('pluginDirectory').hidden=false;$('pluginGithub').hidden=true;
  connectEpoch++;connectBusy=false;connectRepo='';connectPath='';connectFile=null;$('connectRepo').value='';$('connectEntries').replaceChildren();$('connectLocation').textContent='';$('connectCode').textContent='';$('connectCode').hidden=true;connectStatus('');connectControls();
@@ -1149,6 +1150,27 @@ function pluginOpen(app,check=true){
  pluginEpoch++;pluginBusy=false;pluginSelected=app;$('pluginDirectory').hidden=true;$('pluginSearchWrap').hidden=true;$('pluginTitle').textContent=app[1];$('pluginDetail').hidden=false;$('pluginGithub').hidden=app[0]!=='github';$('pluginPublicSearch').hidden=!app[5]||app[0]==='github';$('pluginDetailLogo').replaceChildren(pluginIcon(app));$('pluginDetailName').textContent=app[1];$('pluginDetailDescription').textContent=app[2];$('pluginDetailStatus').textContent=pluginStatus(app);$('pluginUnavailable').hidden=pluginCanPin(app);$('pluginOfficial').href=app[3];$('pluginQuery').value='';$('pluginResults').replaceChildren();$('pluginQueryStatus').textContent=app[0]==='youtube'&&!pluginConnectionMap.youtube?.ready?'Owner setup: enable YouTube Data API v3 and configure WISE_YOUTUBE_API_KEY in Cloudflare. Public search only.':'';$('pluginQueryRun').disabled=false;$('pluginQuery').disabled=false;$('pluginQuery').placeholder=app[0]==='pypi'?'Python package name':'Search public information';$('pluginLanguage').hidden=app[0]!=='wikipedia';$('pluginInterval').hidden=app[0]!=='binance';$('pluginMarketNote').hidden=app[4]!=='Trading';$('pluginQuery').placeholder=({binance:'BTCUSDT or SOLUSDT',dexscreener:'SOL/USDC or token address',frankfurter:'EUR/USD or GBP/JPY',youtube:'Search YouTube videos'})[app[0]]||$('pluginQuery').placeholder;
  $('driveConnector').hidden=!Object.hasOwn(googleApps,app[0]);$('driveFiles').replaceChildren();$('driveList').disabled=false;$('driveConnect').hidden=false;driveConnectorState=null;if(Object.hasOwn(googleApps,app[0])){$('driveNote').textContent=googleApps[app[0]].note+' No write access. No data sent to AI. Google asks for permission.';$('driveList').textContent=googleApps[app[0]].list;if(check)void checkDriveConnector();}$('pluginAnalyze').hidden=!app[5]||app[0]==='github';$('pluginPin').hidden=!pluginCanPin(app);$('pluginPin').textContent=pluginPins().includes(app[0])?'Remove from Installed':'Add to Installed';if(app[0]==='github')void checkGithubAccount();
 }
+
+let pluginHealthBusy=false;
+$('pluginHealthRun').onclick=async()=>{
+ if(!session||pluginHealthBusy||pluginSelected)return;
+ const g=generation,epoch=pluginEpoch;
+ pluginHealthBusy=true;$('pluginHealthRun').disabled=true;
+ try{
+  if(!await wiseConfirm('Check all connected accounts using read-only provider requests? No account contents will be displayed or sent to AI.'))return;
+  if(g!==generation||epoch!==pluginEpoch||!$('connectedDialog').open)return;
+  $('pluginHealthResult').textContent='Checking connected apps…';
+  const data=await aiAPI('plugins-health',{confirm:true},45000);
+  if(g!==generation||epoch!==pluginEpoch||!$('connectedDialog').open)return;
+  const labels={verified:'Access verified',check_failed:'Check failed · inspect connection',setup_required:'Setup required',not_connected:'Not connected',unavailable:'Status unavailable',configured_not_tested:'Configured · live check not run'};
+  const names={drive:'Google Drive',gmail:'Gmail',calendar:'Google Calendar',github:'GitHub',youtube:'YouTube'};
+  const root=$('pluginHealthResult');root.replaceChildren();
+  for(const id of Object.keys(names)){const p=document.createElement('div');p.textContent=names[id]+': '+(labels[data.apps?.[id]?.status]||'Status unavailable');root.append(p)}
+  const note=document.createElement('small');note.textContent='One-time read-only check. Other public tools are not tested. No permissions changed.';root.append(note);
+ }catch(e){if(g===generation&&epoch===pluginEpoch&&$('connectedDialog').open)$('pluginHealthResult').textContent='Connection check unavailable. Try again later.'}
+ finally{pluginHealthBusy=false;$('pluginHealthRun').disabled=false}
+};
+
 function openConnectedApps(){if(!session||busy||devBusy)return;sidebar(false);pluginInstalledOnly=false;$('pluginSearch').value='';$('pluginCategory').value='';pluginHome();if(!$('connectedDialog').open)$('connectedDialog').showModal();void refreshPluginConnections()}
 $('pluginBack').onclick=()=>{if(pluginSelected)pluginHome();else closeConnectedApps()};
 $('pluginSearch').oninput=pluginRender;$('pluginCategory').onchange=pluginRender;
