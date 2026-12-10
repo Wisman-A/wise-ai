@@ -224,11 +224,6 @@ html:not([data-theme=light]) .side-bottom,html[data-theme=light] .side-bottom{ba
 @media(prefers-reduced-motion:reduce){.drive-file-card{animation:none}}
 @media(min-width:600px){.drive-summary{gap:12px}.drive-stat{padding:16px}.drive-stat small{font-size:12px}.drive-file-card{padding:14px}}
 
-/* Local vector/monogram app marks: no favicon downloads in the plugin directory. */
-#connectedDialog .wise-glass-icon{position:relative;width:54px;height:54px;flex:0 0 54px;border-radius:16px;display:inline-grid;place-items:center;overflow:hidden;color:var(--app-accent);font:750 19px/1 Inter,system-ui;letter-spacing:-.06em;background:linear-gradient(150deg,color-mix(in srgb,var(--app-accent) 15%,var(--panel)),var(--bg) 80%);border:1px solid color-mix(in srgb,var(--app-accent) 42%,var(--line));box-shadow:inset 0 1px 0 #ffffff26,inset 0 -1px 0 #ffffff09,0 2px 8px #00000024}
-#connectedDialog .wise-glass-icon svg{width:31px;height:31px;display:block;color:var(--fg)}
-#connectedDialog .plugin-detail-head .wise-glass-icon{width:76px;height:76px;border-radius:22px;font-size:27px}
-#connectedDialog .plugin-detail-head .wise-glass-icon svg{width:44px;height:44px}
 #connectedDialog .plugin-row{border-bottom:1px solid var(--line);padding:12px 0}
 #connectedDialog .plugin-main{min-width:0;gap:12px}
 #connectedDialog .plugin-main>span:last-child{overflow-wrap:anywhere}
@@ -239,3 +234,11 @@ html:not([data-theme=light]) .side-bottom,html[data-theme=light] .side-bottom{ba
 .github-account-card h3{margin:0 0 8px;font-size:16px}
 .github-account-card p{font-size:13px;color:var(--muted);line-height:1.5}
 .github-account-card a{color:var(--fg);font-size:13px}
+
+/* WISE native tools: glass outline only, independent of third-party plugin logos. */
+#toolGrid .tool-mark{--tool-glass-fill:color-mix(in srgb,var(--tool-color) 10%,var(--panel));width:43px;height:43px;flex:none;border-radius:14px;position:relative;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--tool-color) 15%,var(--panel)),var(--tool-glass-fill) 55%,var(--panel));border:1px solid color-mix(in srgb,var(--tool-color) 52%,var(--line));box-shadow:inset 0 1px 0 #ffffff20,inset 0 -1px 0 #ffffff09;color:var(--tool-color);isolation:isolate}
+#toolGrid .tool-mark .ui-icon{width:27px;height:27px;stroke-width:1.65;position:relative;z-index:1}
+#toolGrid .tool-card:active .tool-mark{transform:scale(.96)}
+#toolGrid .tool-mark{transition:transform .14s ease}
+html[data-theme=light] #toolGrid .tool-mark{color:color-mix(in srgb,var(--tool-color) 74%,#13213a);border-color:color-mix(in srgb,var(--tool-color) 65%,#aeb4bf)}
+@media(prefers-reduced-motion:reduce){#toolGrid .tool-mark{transition:none}}
