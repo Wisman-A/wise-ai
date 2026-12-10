@@ -1168,7 +1168,7 @@ async function aiRoute(req,env,url){
   if(!stack.task){const sw=rows.slice(0,5).some(r=>r.role==='user'&&/\b(?:nataka|naomba|tengeneza|nipe|nifanyie|yangu)\b/i.test(r.content||''));output={content:sw?'Unataka full-stack app ya kufanya kazi gani?':'What should your full-stack app do?',model:'WISE Project Builder'};}
   else{
    if(stack.task.length>3000)return response({error:'Project request exceeds 3,000 characters.'},400);
-   try{const proposal=await projectBuilderTask(env.AI,{action:'create',task:stack.task+'\nReturn a compact starter with complete frontend and backend files, a README and no real credentials. Keep the complete JSON under 15,000 characters.',files:[]});
+   try{const proposal=await projectBuilderTask(env.AI,{action:'create',task:stack.task+'\nReturn a compact starter with complete frontend and backend files, a README, and a root preview.html containing a self-contained interactive simulation of the main UI. The preview must use inline CSS, plain JavaScript, and only in-memory fictional data; no network, external assets, credentials, storage, real login or backend calls. Clearly label simulated actions. Do not substitute the demo for backend source. Keep the complete JSON under 15,000 characters.',files:[]});
     const content=PROJECT_ARTIFACT_MARK+JSON.stringify({summary:proposal.summary,files:proposal.files});
     if(content.length>16000)throw Error('Project exceeds chat storage limit. Use Project Builder for larger projects.');
     output={content,model:'WISE Project Builder · '+proposal.model};
