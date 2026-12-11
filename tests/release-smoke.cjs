@@ -44,4 +44,13 @@ check('bare continuation avoids unrelated memory fetch',()=>assert(w.includes("m
 const historyFixture=Array.from({length:28},(_,i)=>({role:i%2?'assistant':'user',content:'Turn '+(28-i)}));
 check('28 recent messages in chronological order',()=>{const h=context.wiseHistory(historyFixture);assert(h.length===28&&h.at(-1).content==='Turn 28'&&h[0].content==='Turn 1')});
 check('history remains bounded to 16000 characters',()=>assert(context.wiseHistory(historyFixture.map(x=>({...x,content:'a'.repeat(5000)}))).reduce((n,x)=>n+x.content.length,0)<=16000));
+const hosting=new Function(cut(w,'function hostingReadiness(','async function hostingDigest(')+';return {hostingReadiness,hostingOrigin}')();
+const privateOrigin='https://wise-ai.example.com',publicOrigin='https://wise-sites.example.com';
+const hostingEnv={WISE_HOSTING_FREE_CONFIRMED:'true',WISE_HOSTING_KV:{list(){}},WISE_HOSTING_ORIGIN:publicOrigin};
+check('hosting configured with separate origin',()=>assert.equal(hosting.hostingReadiness(hostingEnv,privateOrigin).ready,true));
+check('hosting reports missing free plan confirmation',()=>assert(hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_FREE_CONFIRMED:'false'},privateOrigin).missing.includes('free_confirmation')));
+check('hosting reports missing KV binding',()=>assert(hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_KV:undefined},privateOrigin).missing.includes('kv_binding')));
+check('hosting reports missing origin',()=>assert(hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_ORIGIN:undefined},privateOrigin).missing.includes('origin_missing')));
+check('hosting rejects private origin and unsafe path',()=>assert([privateOrigin,publicOrigin+'/s/test','http://wise-sites.example.com'].every(origin=>hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_ORIGIN:origin},privateOrigin).missing.includes('origin_invalid'))));
+check('hosting cannot publish with incomplete configuration',()=>assert.equal(hosting.hostingOrigin({...hostingEnv,WISE_HOSTING_FREE_CONFIRMED:'false'},privateOrigin),null));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
