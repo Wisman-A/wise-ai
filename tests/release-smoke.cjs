@@ -36,4 +36,12 @@ check('research setup checked',()=>assert(handoff.toolLaunchBlock('Deep Research
 check('busy tool handoff reports blocker',()=>assert(handoff.toolLaunchBlock('Images',{...readyState,imageBusy:true})));
 check('available tool opens',()=>assert.equal(handoff.toolLaunchBlock('Images',readyState),''));
 check('cinematic timeline does not stop silently on busy',()=>assert(a.includes('const alive=()=>toolShowcase===d&&!cancelled&&d.open&&!!session;')));
+const context=new Function('readProjectArtifact','parseLiveArtifact',cut(w,'function isWiseContinuation(','function memorySafeFact(')+cut(w,'function wiseHistory(','async function loadWiseMemory(')+';return {wiseMemoryIntent,wiseHistory}')(()=>null,()=>null);
+check('Swahili continuation including common typo',()=>assert(['Tuendelee','Tuendelee vinavyofuta','Sawa tuendelee','Endelea sasa','Continue','Next step'].every(q=>context.wiseMemoryIntent(q).kind==='continue')));
+check('named continuation remains explicit recall',()=>assert.equal(context.wiseMemoryIntent('Tuendelee na WISE AI').kind,'recall'));
+check('explicit saved memory remains enabled',()=>assert.equal(context.wiseMemoryIntent('Kumbuka kwamba rangi ni nyeusi').kind,'save'));
+check('bare continuation avoids unrelated memory fetch',()=>assert(w.includes("memoryIntent.kind!=='continue'")));
+const historyFixture=Array.from({length:28},(_,i)=>({role:i%2?'assistant':'user',content:'Turn '+(28-i)}));
+check('28 recent messages in chronological order',()=>{const h=context.wiseHistory(historyFixture);assert(h.length===28&&h.at(-1).content==='Turn 28'&&h[0].content==='Turn 1')});
+check('history remains bounded to 16000 characters',()=>assert(context.wiseHistory(historyFixture.map(x=>({...x,content:'a'.repeat(5000)}))).reduce((n,x)=>n+x.content.length,0)<=16000));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
