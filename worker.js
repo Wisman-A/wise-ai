@@ -597,7 +597,7 @@ function wiseHistory(rows){
  }
  return history;
 }
-async function loadWiseMemory(user,headers,chatId,query,intent,history=[]){
+async function loadWiseMemory(user,headers,chatId,query,intent){
  const state={enabled:false,known:false,saved:[],past:[],reply:null};
  const uid=encodeURIComponent(user.id),request=(path,opts={})=>fetch(BASE+'/rest/v1/'+path,{headers,signal:AbortSignal.timeout(4500),...opts});
  const sw=/\b(?:kumbuka|kumbukumbu|hifadhi|kwamba|kuwa|weka|una|huna)\b/i.test(query);
@@ -622,16 +622,13 @@ async function loadWiseMemory(user,headers,chatId,query,intent,history=[]){
    return state;
   }
   const explicit=intent.kind==='recall';
-  const currentContinuation=intent.kind==='continue'&&history.some(m=>m.role==='assistant'&&m.content.trim().length>=20);
-  // A bare continuation should follow the open conversation, not unrelated memories.
-  state.saved=intent.kind==='continue'?[]:selectWiseMemory(all,query,explicit,6,850);
+  state.saved=selectWiseMemory(all,query,explicit,6,850);
   if(intent.kind==='status'){state.reply=sw?'[lang:sw]\nNdiyo, Smart Memory imewashwa. Ninaweza kutumia kumbukumbu ulizohifadhi na kurejea mazungumzo yanayohusiana ukiomba. Kumbukumbu zilizopatikana: '+all.length+' (hadi 100 za karibuni).':'[lang:en]\nSmart Memory is enabled. I can use saved memories and recall relevant previous conversations when asked. Saved entries found: '+all.length+' (up to 100 recent entries).';return state}
   // Keep prior consent scope: cross-chat message retrieval only for explicit recall requests.
   if(explicit){
    const old=await request('wise_messages?select=content,created_at&user_id=eq.'+uid+'&chat_id=neq.'+chatId+'&role=eq.user&order=created_at.desc,id.desc&limit=100');
    if(old.ok)state.past=selectWiseMemory(await old.json(),query,true,4,550);else state.failed=true;
   }
-  if(intent.kind==='continue'&&!currentContinuation)state.continuationMissing=true;
  }catch{
   state.failed=true;
   if(intent.kind==='save'||intent.kind==='status')state.reply=sw?'[lang:sw]\nHuduma ya Smart Memory haikuthibitisha ombi hili. Siwezi kudai kwamba taarifa imehifadhiwa au kumbukumbu imepatikana. Jaribu tena.':'[lang:en]\nSmart Memory could not confirm this request. I cannot claim it was saved or retrieved. Try again.';
@@ -1358,7 +1355,7 @@ async function aiRoute(req,env,url){
  }
  const visualMatch=rows[0].content.match(/^\/visual\s+([\s\S]+)$/i);if(visualMatch){webImages=await curiosityImages(env,visualMatch[1].trim());if(webImages.length)webContext+=' The app displays illustrative public web images related to the question. They are not verified evidence of the claims or identities, and no full page was checked. Answer the question directly in the user language. Do not ask which example the user wants; explain the subject and give relevant examples. ';}
  const history=wiseHistory(rows),memoryIntent=wiseMemoryIntent(rows[0].content);if(visualMatch&&history.at(-1)?.role==='user')history.at(-1).content=visualMatch[1].trim();
- const memory=(!openrouterMatch&&!searchMatch&&!agentMatch&&!/^(?:mambo|habari|hey|hi|hello|poa|sawa|asante|thanks|thank you)[!.?\s]*$/i.test(rows[0].content.trim()))?await loadWiseMemory(user,headers,chatId,rows[0].content,memoryIntent,history):{enabled:false,known:false,saved:[],past:[],reply:null};
+ const memory=(!openrouterMatch&&!searchMatch&&!agentMatch&&memoryIntent.kind!=='continue'&&!/^(?:mambo|habari|hey|hi|hello|poa|sawa|asante|thanks|thank you)[!.?\s]*$/i.test(rows[0].content.trim()))?await loadWiseMemory(user,headers,chatId,rows[0].content,memoryIntent):{enabled:false,known:false,saved:[],past:[],reply:null};
  const hasMemory=memory.saved.length>0||memory.past.length>0;
  const privateRecall=!!visualMatch||hasMemory||memoryIntent.kind!=='normal';
  const externalAuto=!privateRecall&&allowExternalAuto(rows[0].content,history,allowOpenRouter===true,mode,voice===true,Boolean(searchMatch),Boolean(retry));
