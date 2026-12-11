@@ -1427,7 +1427,7 @@ function renderToolActionDemo(panel,name,phase,advance,replay,photoURL){
  const top=el('div','wise-demo-top');const dots=el('span','wise-demo-lights','•••');top.append(dots,el('small','',c.label),el('small','wise-demo-example','SIMULATION'));panel.append(top);
  const body=el('div','wise-demo-body');panel.append(body);
  const prompt=()=>{body.append(el('span','wise-demo-label','Example prompt'),el('div','wise-demo-prompt wise-demo-typing',c.prompt));};
- const progress=(label,percent)=>{const bar=el('div','wise-demo-progress');bar.setAttribute('aria-label',label);const fill=el('span','wise-demo-fill');fill.style.setProperty('--demo-progress',percent+'%');bar.append(fill);body.append(row(label,percent+'%'),bar);};
+ const progress=(label,percent)=>{const bar=el('div','wise-demo-progress');bar.setAttribute('aria-label',label);const fill=el('span','wise-demo-fill');fill.style.setProperty('--demo-progress','0%');bar.append(fill);const line=row(label,'0%');line.lastElementChild.classList.add('wise-demo-percent');body.append(line,bar);};
  const photo=(cls)=>{const img=el('img',cls);img.alt='Illustrative stock photo';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=photoURL;return img};
  const fileRows=()=>{for(const f of c.files)body.append(row(f[0],f[1].includes('\n')?'Source':f[1]));};
  if(phase===0){prompt();}
@@ -1618,7 +1618,12 @@ function openTool(name){
   for(const step of steps){if(step.values){for(const value of step.values){const time=offset;later(time,()=>{const target=actionPanel.querySelector(step.selector);hit(target,()=>{target.value=String(value);target.dispatchEvent(new Event('input',{bubbles:true}))})});offset+=480}}else{for(let j=0;j<(step.repeat||1);j++){const time=offset;later(time,()=>{const target=actionPanel.querySelector(step.selector);hit(target,()=>target.click())});offset+=520}}}
   later(Math.max(2150,offset+520),end);
  };
- function runAction(){if(!alive()||d.dataset.scene!=='0')return;show(1);cursor.hidden=true;if(name==='Developer Workspace'){const code=actionPanel.querySelector('.wise-demo-code');if(code)type(code,code.textContent,1000)}later(1650,result)}
+ function runAction(){if(!alive()||d.dataset.scene!=='0')return;show(1);cursor.hidden=true;
+  if(name==='Developer Workspace'){const code=actionPanel.querySelector('.wise-demo-code');if(code)type(code,code.textContent,1150)}
+  const fill=actionPanel.querySelector('.wise-demo-fill'),percent=actionPanel.querySelector('.wise-demo-percent');
+  if(fill&&percent){for(let i=1;i<=10;i++)later(i*145,()=>{if(!actionPanel.contains(fill))return;fill.style.setProperty('--demo-progress',(i*10)+'%');percent.textContent=(i*10)+'%'})}
+  later(1800,result)
+ }
  const begin=()=>{clear();finished=false;transitioning=false;delete d.dataset.handoff;delete d.dataset.complete;back.textContent='Close';statusLabel.textContent=config.ready?'Illustrative demo · no live action':'Concept only · not connected';show(0);d.dataset.playing='true';if(film?.isConnected)film.play().catch(()=>{});const p=actionPanel.querySelector('.wise-demo-prompt');const runWhenTyped=()=>later(180,()=>{const run=actionPanel.querySelector('[data-demo-run]');if(run)hit(run,()=>run.click());else runAction()});later(650,()=>{if(p)move(p);type(p,TOOL_ACTION_DEMOS[name].prompt,1150,runWhenTyped)})};
  const visibility=()=>{if(document.hidden){clear();if(transitioning){finished=false;transitioning=false;delete d.dataset.handoff}}else if(toolShowcase===d&&!finished&&!preference.matches)begin()};
  const reduced=()=>{if(preference.matches&&toolShowcase===d){clear();if(config.ready)enter();else{show(2);finished=true;back.textContent='Done'}}};
