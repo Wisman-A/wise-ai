@@ -1528,6 +1528,45 @@ const SPATIAL_SHOTS=Object.freeze({
  'WISE Academy':['Topic','Lesson','Knowledge check'],
  'Customize':['Preferences','Appearance','Theme preview']
 });
+// Camera positions are in CSS pixels and degrees: [x,y,z,pitch,yaw,roll].
+const SPATIAL_CAMERA=Object.freeze({
+ 'Images':[[4,4,-45,3,-19,-3],[-6,2,35,-3,11,1],[0,-4,25,0,0,0]],
+ 'Videos':[[-6,4,-55,8,17,2],[5,-3,20,-5,-15,-2],[0,-2,30,1,2,0]],
+ 'Developer Workspace':[[3,3,-40,7,-16,-2],[-4,0,38,-3,16,1],[0,-4,25,0,-2,0]],
+ 'Project Builder':[[-3,3,-50,6,13,2],[3,-2,32,-4,-15,-1],[0,0,35,0,0,0]],
+ 'Connected Apps':[[0,4,-55,9,-22,-3],[0,-3,18,-8,21,2],[0,-4,34,0,0,0]],
+ 'WISE Hosting':[[4,5,-45,8,-12,-1],[-5,1,20,-7,10,1],[0,-2,35,0,-2,0]],
+ 'Deep Research':[[2,6,-40,6,13,1],[-3,-2,25,-5,-11,-1],[0,-4,32,0,1,0]],
+ 'WISE Agent':[[5,3,-42,4,-15,-2],[-2,-1,23,-5,12,1],[0,-2,33,0,0,0]],
+ 'Projects':[[-4,3,-45,7,12,1],[4,0,28,-4,-13,-1],[0,-2,29,0,0,0]],
+ 'Scheduled':[[3,4,-46,7,-10,-2],[-3,-2,24,-5,8,1],[0,-2,30,0,0,0]],
+ 'Game Studio':[[-5,4,-55,9,20,3],[5,-2,23,-7,-18,-2],[0,-3,35,0,0,0]],
+ 'Cyber Lab':[[4,3,-44,6,-16,-2],[-4,-1,24,-5,12,1],[0,-2,31,0,0,0]],
+ 'WISE Connect':[[4,3,-43,6,-20,-2],[-4,-2,20,-5,18,2],[0,-2,32,0,0,0]],
+ 'Social Manager':[[-3,3,-45,6,15,2],[3,-2,24,-5,-11,-1],[0,-2,30,0,0,0]],
+ 'WISE Academy':[[3,4,-43,6,-12,-1],[-3,-2,24,-5,11,1],[0,-2,31,0,0,0]],
+ 'Customize':[[-4,4,-42,5,14,1],[4,-2,23,-4,-14,-1],[0,-2,30,0,0,0]]
+});
+function spatialCameraFrame(world,name,phase){
+ const shot=SPATIAL_CAMERA[name][phase];
+ ['x','y','z','rx','ry','rz'].forEach((axis,i)=>world.style.setProperty('--cam-'+axis,shot[i]+(i<3?'px':'deg')));
+}
+function spatialIllustration(node,name,phase,photo){
+ node.replaceChildren();node.dataset.kind=name;node.dataset.phase=String(phase);
+ const make=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;if(text!==undefined)x.textContent=text;return x};
+ if(name==='Images'||name==='Videos'||name==='Social Manager'){
+  const img=make('img','wise-spatial-print');img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.src=photo;img.onerror=()=>img.remove();node.append(img);
+  if(name==='Videos')node.append(make('span','wise-spatial-filmframe',phase===0?'00:00':phase===1?'00:08':'00:15'));
+ }else if(name==='Connected Apps'||name==='WISE Connect'){
+  for(const [i,s] of ['Drive','GitHub','Dropbox'].entries()){const n=make('span','wise-spatial-chip',name==='WISE Connect'?['Trigger','Format','Preview'][i]:s);node.append(n)}
+ }else if(name==='Developer Workspace'){
+  for(const line of phase===0?['index.html','style.css','app.js']:phase===1?['<article>','  <button>','</article>']:['.product {','  display: grid;','}'])node.append(make('code','wise-spatial-code-line',line));
+ }else if(name==='Project Builder'||name==='WISE Hosting'){
+  const site=make('div','wise-spatial-mini-site');site.append(make('small','','STUDIO COFFEE'),make('b','','Morning ritual.'),make('span','','Explore menu'));node.append(site);
+ }else{
+  for(let i=0;i<3;i++){const line=make('span','wise-spatial-mini-row');line.append(make('i','',String(i+1)),make('b','',TOOL_ACTION_DEMOS[name].phases[i]));node.append(line)}
+ }
+}
 let toolShowcase=null;
 function closeToolShowcase(){
  const d=toolShowcase;if(!d)return;toolShowcase=null;
@@ -1549,7 +1588,7 @@ function openTool(name){
  const shade=make('div','wise-showcase-shade');shade.setAttribute('aria-hidden','true');
  const world=make('div','wise-spatial-world');const depth=make('div','wise-showcase-depth wise-spatial-rig');
  const floor=make('div','wise-spatial-floor');floor.setAttribute('aria-hidden','true');
- const plate=make('div','wise-spatial-plate');plate.setAttribute('aria-hidden','true');const plateLabel=make('span','wise-spatial-label'),plateValue=make('strong','wise-spatial-value');plate.append(plateLabel,plateValue);
+ const plate=make('div','wise-spatial-plate');plate.setAttribute('aria-hidden','true');const plateLabel=make('span','wise-spatial-label'),plateValue=make('strong','wise-spatial-value');const visual=make('div','wise-spatial-illustration');plate.append(plateLabel,plateValue,visual);
  const slate=make('div','wise-spatial-slate');slate.setAttribute('aria-hidden','true');const slateNo=make('span','wise-spatial-label'),slateTitle=make('strong','wise-spatial-value');slate.append(slateNo,slateTitle);
  const device=make('div','wise-spatial-device');const deviceBack=make('div','wise-spatial-back');deviceBack.setAttribute('aria-hidden','true');
  const icon=make('div','wise-showcase-orb');const item=TOOL_CARDS.find(x=>x[0]===name);icon.append(wiseToolMark(name,item?.[1]||'chat'));
@@ -1558,7 +1597,7 @@ function openTool(name){
  const cursor=make('div','wise-showcase-cursor');cursor.setAttribute('aria-hidden','true');cursor.hidden=true;cursor.innerHTML='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2L21 16L13 17L9 25L3 2Z" fill="white" stroke="#10131a" stroke-width="1.5" stroke-linejoin="round"/></svg>';
  const scenery=make('div','wise-spatial-scenery');scenery.append(photo);const film=mountShowcaseFilm(scenery,name);world.append(scenery,depth);hero.append(shade,world,scene,cursor);
  d.dataset.spatial='true';hero.dataset.tool=name;
- const copy=make('div','wise-showcase-copy'),statusLabel=make('small','wise-showcase-status',config.ready?'Illustrative demo · no live action':'Concept only · not connected'),title=make('h2','',config.headline),description=make('p','',config.description);copy.append(statusLabel,description);
+ const copy=make('div','wise-showcase-copy'),statusLabel=make('small','wise-showcase-status',config.ready?'Illustrative demo · no live action':'Concept only · not connected'),description=make('p','',config.description);copy.append(statusLabel,description);
  const controls=make('div','wise-showcase-controls'),dots=make('div','wise-showcase-dots');
  const timebar=make('span','wise-showcase-timebar');for(let i=0;i<3;i++)dots.append(make('span','wise-showcase-dot'));dots.setAttribute('aria-hidden','true');controls.append(dots,timebar);
  let cancelled=false,finished=false,transitioning=false;const timers=new Set();
@@ -1569,7 +1608,7 @@ function openTool(name){
  const hit=(target,fn)=>{if(!target||!actionPanel.contains(target))return;move(target);later(280,()=>{if(!actionPanel.contains(target))return;cursor.classList.add('is-clicking');fn();later(140,()=>cursor.classList.remove('is-clicking'))})};
  const type=(node,text,ms,done=()=>{})=>{if(!node){done();return}node.textContent='';node.classList.add('is-auto-typing');const n=Math.max(1,text.length),step=Math.max(16,Math.round(ms/n));let i=0;const tick=()=>{if(!actionPanel.contains(node))return;node.textContent=text.slice(0,++i);if(i<n)later(step,tick);else{node.classList.remove('is-auto-typing');done()}};tick()};
  const show=(i)=>{const next=config.scenes[i];stage.textContent=next[0];detail.textContent=next[1];hero.dataset.scene=String(i);d.dataset.scene=String(i);
-  const c=TOOL_ACTION_DEMOS[name];plateLabel.textContent=['01 / INPUT','02 / ACTION','03 / RESULT'][i];plateValue.textContent=c.phases[i];slateNo.textContent='SHOT 0'+(i+1);slateTitle.textContent=SPATIAL_SHOTS[name][i];
+  spatialCameraFrame(world,name,i);spatialIllustration(visual,name,i,config.photo);const c=TOOL_ACTION_DEMOS[name];plateLabel.textContent=['01 / INPUT','02 / ACTION','03 / RESULT'][i];plateValue.textContent=c.phases[i];slateNo.textContent='SHOT 0'+(i+1);slateTitle.textContent=SPATIAL_SHOTS[name][i];
   renderToolActionDemo(actionPanel,name,i,()=>{if(i===0)runAction()},()=>{},config.photo);for(const n of actionPanel.querySelectorAll('button,input,summary,[tabindex]'))n.tabIndex=-1;for(let j=0;j<dots.children.length;j++)dots.children[j].dataset.active=j<=i?'true':'false'};
 
  const enter=()=>{if(!alive()||!config.ready)return;closeToolShowcase();launchTool(name)};
