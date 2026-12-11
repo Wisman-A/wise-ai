@@ -20,6 +20,10 @@
     {
       "binding": "WISE_CONNECTOR_KV",
       "id": "c373f5e7ef8e4ea6a65719dc5b1c0750"
+    },
+    {
+      "binding": "WISE_HOSTING_KV",
+      "id": "c02f51c5ec60448282fa896c65afdd04"
     }
   ],
   "compatibility_flags": [
