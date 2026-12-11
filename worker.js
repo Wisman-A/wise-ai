@@ -518,16 +518,25 @@ async function buildLiveArtifact(ai,task,previous){
  const content=ARTIFACT_MARK+JSON.stringify(a);if(content.length>16000)throw Error('Incomplete website prototype. Source exceeds chat storage limit.');
  return {content,model:'WISE Live Artifact · '+routed.model};
 }
-function hostingOrigin(env,appOrigin){
- if(env.WISE_HOSTING_FREE_CONFIRMED!=='true'||!env.WISE_HOSTING_KV||typeof env.WISE_HOSTING_ORIGIN!=='string')return null;
- try{const u=new URL(env.WISE_HOSTING_ORIGIN);if(u.protocol!=='https:'||u.origin===appOrigin||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||!/\.[a-z]{2,}$/i.test(u.hostname))return null;return u.origin}catch{return null}
+function hostingReadiness(env,appOrigin){
+ const missing=[];let origin=null;
+ if(env.WISE_HOSTING_FREE_CONFIRMED!=='true')missing.push('free_confirmation');
+ if(!env.WISE_HOSTING_KV||typeof env.WISE_HOSTING_KV.list!=='function')missing.push('kv_binding');
+ if(typeof env.WISE_HOSTING_ORIGIN!=='string'||!env.WISE_HOSTING_ORIGIN.trim())missing.push('origin_missing');
+ else try{
+  const u=new URL(env.WISE_HOSTING_ORIGIN);
+  if(u.protocol!=='https:'||u.origin===appOrigin||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||!/\.[a-z]{2,}$/i.test(u.hostname))throw Error('Invalid origin');
+  origin=u.origin;
+ }catch{missing.push('origin_invalid')}
+ return {ready:missing.length===0,origin:missing.length===0?origin:null,missing};
 }
+function hostingOrigin(env,appOrigin){return hostingReadiness(env,appOrigin).origin}
 async function hostingDigest(value){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}
 function hostingId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)}
 async function hostingAction(req,env,url,user,headers){
  const origin=hostingOrigin(env,url.origin),action=url.pathname.slice('/api/ai/hosting-'.length);
  if(!['status','publish','unpublish','list'].includes(action))return response({error:'Not found'},404);
- if(action==='status')return response({ready:!!origin,origin});
+ if(action==='status')return response(hostingReadiness(env,url.origin));
  if(!origin)return response({error:'Hosting not connected. Configure the separate hosting Worker, shared KV and free-plan confirmation.'},503);
  const kv=env.WISE_HOSTING_KV;
  if(action==='list'){
