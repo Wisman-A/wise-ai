@@ -578,3 +578,8 @@ dialog.wise-tool-showcase[data-spatial=true][open]{display:grid;grid-template-ro
 @media(prefers-reduced-motion:reduce){[data-spatial=true] .wise-demo-fill,[data-spatial=true] .wise-demo-after,[data-spatial=true] .wise-demo-compare:after{transition:none!important}[data-spatial=true] .wise-showcase-stage{animation:none!important}}
 
 body.wise-spatial-arrival :is(#developerDialog,#projectBuilderDialog,#connectedDialog,#hostingDialog)[open],body.wise-spatial-arrival #imageStudio:not([hidden]){animation:wiseSpatialArrival .5s cubic-bezier(.16,.75,.2,1) both}@keyframes wiseSpatialArrival{from{opacity:.25;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){body.wise-spatial-arrival :is(#developerDialog,#projectBuilderDialog,#connectedDialog,#hostingDialog)[open],body.wise-spatial-arrival #imageStudio:not([hidden]){animation:none!important}}
+
+/* Dedicated website workspace: source stays text-only; preview remains sandboxed. */
+.wise-website-preview .wise-preview-source{flex:1;min-height:0;margin:0;padding:16px;overflow:auto;white-space:pre;tab-size:2;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--bg);color:var(--fg)}
+.wise-website-preview .wise-preview-source[hidden],.wise-website-preview iframe[hidden]{display:none!important}
+.wise-website-preview .wise-preview-controls button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
