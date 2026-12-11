@@ -387,3 +387,75 @@ dialog.wise-tool-showcase[open]{display:flex;flex-direction:column;align-items:s
 
 /* Approved cinematic footage is layered behind interactive demos; poster remains the fallback. */
 .wise-showcase-film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;background:transparent}.wise-showcase-hero:has(.wise-showcase-film) .wise-showcase-photo{animation:none!important}@media(prefers-reduced-motion:reduce){.wise-showcase-film{display:none}}
+
+/* Cinematic intro: compact foreground, independent camera and cursor, no manual demo controls. */
+.wise-tool-showcase[data-cinematic=true]{display:flex;flex-direction:column;justify-content:center;padding-bottom:env(safe-area-inset-bottom);min-height:0;overflow:auto}
+.wise-tool-showcase[data-cinematic=true]:not([open]){display:none}
+[data-cinematic=true] .wise-showcase-bar{padding:12px 18px;gap:8px}
+.wise-showcase-nav{display:flex;gap:7px;align-items:center;flex:none}
+[data-cinematic=true] .wise-showcase-brand{font-size:10px;letter-spacing:.13em;text-transform:uppercase}
+[data-cinematic=true] .wise-showcase-back{font-size:11px;padding:7px 10px}
+.wise-showcase-skip{border-color:color-mix(in srgb,var(--showcase-accent) 45%,transparent)!important}
+[data-cinematic=true] .wise-showcase-hero{height:clamp(280px,54dvh,480px);min-height:280px;margin-inline:12px;width:calc(100% - 24px);border-radius:22px;perspective:1100px;transform-origin:50% 50%;transition:transform .72s cubic-bezier(.65,0,.15,1),opacity .72s}
+[data-cinematic=true] .wise-showcase-depth{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:7px;padding:12px;align-items:center;justify-items:start;transform-style:preserve-3d}
+[data-cinematic=true] .wise-showcase-photo{transform:scale(1.16);transform-origin:57% 43%;will-change:transform}
+[data-cinematic=true][data-playing=true] .wise-showcase-photo{animation:wiseCameraOrbit 7.8s cubic-bezier(.37,.06,.24,1) both}
+[data-cinematic=true] .wise-showcase-orb{width:36px;height:36px;border-radius:11px;transform:translateZ(26px);box-shadow:0 8px 30px #0005}
+[data-cinematic=true] .wise-showcase-orb svg{width:21px;height:21px}
+[data-cinematic=true][data-playing=true] .wise-showcase-orb{animation:wiseOrbOrbit 7.8s ease-in-out both}
+[data-cinematic=true] .wise-action-demo{width:min(94%,380px);max-height:100%;min-height:0;justify-self:center;align-self:center;flex:none;overflow:auto;pointer-events:none;border-radius:13px;background:#0b1221eb;box-shadow:0 14px 30px #0007;transform:perspective(1000px) rotateY(-4deg) rotateX(2deg);scrollbar-width:none}
+[data-cinematic=true][data-playing=true] .wise-action-demo{animation:wiseCameraPanel 2.6s ease-in-out both}
+[data-cinematic=true] .wise-demo-top{padding:5px 9px;gap:5px}
+[data-cinematic=true] .wise-demo-top small{font-size:8px}
+[data-cinematic=true] .wise-demo-body{padding:7px 9px;gap:4px}
+[data-cinematic=true] .wise-demo-label{font-size:9px}
+[data-cinematic=true] .wise-demo-prompt{padding:7px 8px;min-height:0;font-size:11px;line-height:1.35}
+[data-cinematic=true] .wise-demo-typing{animation:none!important;clip-path:none!important}
+[data-cinematic=true] .is-auto-typing:after{content:"";display:inline-block;width:1px;height:1em;vertical-align:-.12em;background:var(--showcase-accent);animation:wiseCaret .48s steps(2,end) infinite}
+[data-cinematic=true] .wise-demo-row{font-size:10px;padding:3px 0;gap:5px}
+[data-cinematic=true] .wise-demo-row strong{font-size:10px}
+[data-cinematic=true] .wise-demo-foot{padding:5px 9px}
+[data-cinematic=true] .wise-demo-button,[data-cinematic=true] .wise-demo-tab{font-size:10px;min-height:22px;padding:5px 8px}
+[data-cinematic=true] .wise-demo-choice{font-size:10px;padding:5px 7px}
+[data-cinematic=true] .wise-demo-code{min-height:50px;padding:6px;font-size:9px;line-height:1.3}
+[data-cinematic=true] .wise-demo-image,[data-cinematic=true] .wise-demo-video{height:76px}
+[data-cinematic=true] .wise-demo-shot{height:54px}
+[data-cinematic=true] .wise-demo-finding{padding:4px 7px;font-size:10px}
+[data-cinematic=true] .wise-demo-disclosure{font-size:9px}
+[data-cinematic=true] .wise-demo-shop,[data-cinematic=true] .wise-demo-theme{padding:8px;gap:4px}
+[data-cinematic=true] .wise-demo-shop strong{font-size:15px}
+[data-cinematic=true] .wise-showcase-scene{gap:3px;max-width:100%}
+[data-cinematic=true] .wise-showcase-stage{font-family:var(--display-font,system-ui),sans-serif;font-size:clamp(27px,7vw,44px);font-weight:800;font-stretch:condensed;letter-spacing:-.065em;line-height:.98;text-wrap:balance}
+[data-cinematic=true] .wise-showcase-kicker{font-size:8px;letter-spacing:.24em;color:var(--showcase-accent);font-weight:750}
+[data-cinematic=true] .wise-showcase-detail{font-size:11px;line-height:1.25}
+[data-cinematic=true] .wise-showcase-copy{padding:14px 20px 2px}
+[data-cinematic=true] .wise-showcase-status{font-size:10px;text-transform:uppercase;letter-spacing:.1em}
+[data-cinematic=true] .wise-showcase-copy h2{font-family:var(--display-font,system-ui),sans-serif;font-size:clamp(25px,6vw,41px);line-height:1.05;font-weight:800;letter-spacing:-.06em;text-wrap:balance;margin:6px 0}
+[data-cinematic=true] .wise-showcase-copy p{font-size:12px;line-height:1.35;text-wrap:pretty}
+[data-cinematic=true] .wise-showcase-controls{padding:10px 20px 8px;gap:14px}
+[data-cinematic=true] .wise-showcase-dots{gap:4px}
+[data-cinematic=true] .wise-showcase-dot{height:3px;width:16px}
+[data-cinematic=true] .wise-showcase-dot[data-active=true]{background:var(--showcase-accent)}
+.wise-showcase-timebar{display:block;height:2px;flex:1;background:var(--line);border-radius:2px;overflow:hidden}
+.wise-showcase-timebar:after{content:"";display:block;height:100%;width:100%;background:var(--showcase-accent);transform-origin:left;transform:scaleX(0)}
+[data-playing=true] .wise-showcase-timebar:after{animation:wiseIntroProgress 7s linear both}
+.wise-showcase-cursor{position:absolute;z-index:8;left:0;top:0;width:21px;height:26px;transform:translate3d(var(--cursor-x,12px),var(--cursor-y,12px),0);transition:transform .26s cubic-bezier(.2,.7,.15,1);pointer-events:none;filter:drop-shadow(0 2px 3px #0008)}
+.wise-showcase-cursor[hidden]{display:none}
+.wise-showcase-cursor svg{width:100%;height:100%;display:block;transform-origin:20% 10%}
+.wise-showcase-cursor.is-clicking svg{animation:wiseCursorClick .2s ease both}
+.wise-showcase-cursor.is-clicking:after{content:"";position:absolute;left:-7px;top:-7px;width:20px;height:20px;border:1px solid var(--showcase-accent);border-radius:50%;animation:wiseClickRing .24s ease-out both}
+[data-cinematic=true][data-handoff=true] .wise-showcase-hero{transform:scale(2.45) rotate(-4deg);opacity:0;pointer-events:none}
+[data-cinematic=true][data-handoff=true] .wise-showcase-depth{transform-origin:center;animation:wiseHandoffDepth .72s cubic-bezier(.65,0,.15,1) both}
+[data-cinematic=true][data-handoff=true] .wise-showcase-copy,[data-cinematic=true][data-handoff=true] .wise-showcase-controls{opacity:0;transition:opacity .35s}
+[data-cinematic=true][data-complete=true] .wise-showcase-timebar:after{transform:scaleX(1)}
+@keyframes wiseCameraOrbit{0%{transform:scale(1.18) rotate(-4deg) translate3d(-2%,1%,0)}35%{transform:scale(1.27) rotate(3deg) translate3d(2%,-1%,0)}70%{transform:scale(1.2) rotate(-2deg) translate3d(-1%,-2%,0)}100%{transform:scale(1.32) rotate(4deg) translate3d(1%,1%,0)}}
+@keyframes wiseCameraPanel{0%{transform:perspective(1000px) rotateY(-9deg) rotateX(4deg) translate3d(-4px,8px,0);opacity:.6}55%{transform:perspective(1000px) rotateY(3deg) rotateX(-1deg) translate3d(2px,-2px,0);opacity:1}100%{transform:perspective(1000px) rotateY(-2deg) rotateX(1deg);opacity:1}}
+@keyframes wiseOrbOrbit{0%{transform:translateZ(20px) rotateY(-18deg)}50%{transform:translateZ(38px) rotateY(17deg)}100%{transform:translateZ(20px) rotateY(-4deg)}}
+@keyframes wiseHandoffDepth{to{transform:translate3d(0,0,150px) rotateY(9deg) scale(1.25)}}
+@keyframes wiseCaret{50%{opacity:0}}
+@keyframes wiseCursorClick{50%{transform:scale(.78)}}
+@keyframes wiseClickRing{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes wiseIntroProgress{to{transform:scaleX(1)}}
+@media(max-width:360px){[data-cinematic=true] .wise-showcase-depth{padding:10px}[data-cinematic=true] .wise-showcase-brand{font-size:9px}[data-cinematic=true] .wise-showcase-copy{padding-inline:15px}[data-cinematic=true] .wise-action-demo{width:100%}}
+@media(max-height:560px){.wise-tool-showcase[data-cinematic=true]{justify-content:flex-start}[data-cinematic=true] .wise-showcase-hero{height:280px}[data-cinematic=true] .wise-showcase-copy h2{font-size:23px}}
+@media(prefers-reduced-motion:reduce){[data-cinematic=true] .wise-showcase-photo,[data-cinematic=true] .wise-action-demo{transform:none;animation:none!important}[data-cinematic=true] .wise-showcase-cursor{display:none!important}}
