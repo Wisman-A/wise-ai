@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.70';
+const APP_VERSION='0.8.71';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1048,7 +1048,11 @@ async function refreshHosting(){
  try{
   const info=await aiAPI('hosting-status',{},20000);if(g!==generation||epoch!==hostingEpoch)return;
   hostingReady=info.ready===true;hostingOriginValue=hostingReady?info.origin:null;
-  if(!hostingReady){$('hostingList').replaceChildren();hostingStatus('Hosting not connected. The owner must configure the separate Cloudflare Worker, shared KV and free-plan confirmation.');return}
+  if(!hostingReady){$('hostingList').replaceChildren();
+   const hints={free_confirmation:'Set WISE_HOSTING_FREE_CONFIRMED (Text: true) after confirming Free Plan.',kv_binding:'Bind WISE_HOSTING_KV to the dedicated hosting namespace in wise-ai.',origin_missing:'Set WISE_HOSTING_ORIGIN (Text) to the public Worker HTTPS URL.',origin_invalid:'WISE_HOSTING_ORIGIN must be the separate public HTTPS origin, with no path.'};
+   const reasons=Array.isArray(info.missing)?info.missing.map(x=>hints[x]).filter(Boolean):[];
+   hostingStatus(reasons.length?'Hosting setup incomplete: '+reasons.join(' '):'Hosting not connected. Check the active wise-ai deployment and its runtime variables and KV binding.');return
+  }
   const list=await aiAPI('hosting-list',{},20000);if(g!==generation||epoch!==hostingEpoch)return;
   renderHostedSites(list);hostingStatus('Hosting configured · '+hostingOriginValue+'. Public availability has not been independently checked.');
  }catch(e){if(g===generation&&epoch===hostingEpoch){hostingReady=false;hostingStatus(e.message||'Hosting unavailable.')}}
