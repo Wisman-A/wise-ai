@@ -562,3 +562,17 @@ dialog.wise-tool-showcase[data-spatial=true][open]{display:grid;grid-template-ro
 [data-spatial=true] .wise-demo-image,[data-spatial=true] .wise-demo-video{height:clamp(60px,12dvh,110px)}
 @media(max-width:380px){.wise-spatial-plate,.wise-spatial-slate{padding:6px 7px}.wise-spatial-value{font-size:9px}.wise-spatial-illustration{max-width:82px}.wise-spatial-print{height:38px}[data-spatial=true] .wise-showcase-orb{width:43px;height:43px;left:15%}[data-spatial=true] .wise-showcase-orb svg{width:23px;height:23px}}
 @media(max-height:570px){.wise-spatial-illustration{display:none}[data-spatial=true] .wise-spatial-plate{top:26%}[data-spatial=true] .wise-spatial-slate{bottom:7%}[data-spatial=true] .wise-action-demo{max-height:30dvh}}
+
+.wise-spatial-back{transform-style:preserve-3d}
+[data-spatial=true] .wise-demo-fill{animation:none!important;transition:width .16s linear}
+[data-spatial=true] .wise-demo-after{transition:clip-path .42s cubic-bezier(.25,.7,.2,1)}
+[data-spatial=true] .wise-demo-compare:after{transition:left .42s cubic-bezier(.25,.7,.2,1)}
+[data-spatial=true][data-playing=true][data-scene="0"] .wise-showcase-stage{animation:wiseSpatialType0 .7s cubic-bezier(.16,.8,.2,1) both}
+[data-spatial=true][data-playing=true][data-scene="1"] .wise-showcase-stage{animation:wiseSpatialType1 .7s cubic-bezier(.16,.8,.2,1) both}
+[data-spatial=true][data-playing=true][data-scene="2"] .wise-showcase-stage{animation:wiseSpatialType2 .7s cubic-bezier(.16,.8,.2,1) both}
+@keyframes wiseSpatialType0{from{opacity:0;transform:translateY(15px) rotateX(25deg);letter-spacing:-.12em}to{opacity:1;transform:none;letter-spacing:-.085em}}
+@keyframes wiseSpatialType1{from{opacity:0;transform:translateX(-12px) rotateY(-18deg)}to{opacity:1;transform:none}}
+@keyframes wiseSpatialType2{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+[data-spatial=true][data-handoff=true] .wise-showcase-stage{transform-origin:50% 50%;animation:wiseSpatialTypeExit .95s cubic-bezier(.62,.05,.2,1) both!important}
+@keyframes wiseSpatialTypeExit{0%{transform:none;opacity:1}60%{transform:translateY(12dvh) scale(1.8);opacity:1}100%{transform:translateY(18dvh) scale(2.9);opacity:0}}
+@media(prefers-reduced-motion:reduce){[data-spatial=true] .wise-demo-fill,[data-spatial=true] .wise-demo-after,[data-spatial=true] .wise-demo-compare:after{transition:none!important}[data-spatial=true] .wise-showcase-stage{animation:none!important}}
