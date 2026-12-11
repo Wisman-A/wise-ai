@@ -53,4 +53,12 @@ check('hosting reports missing KV binding',()=>assert(hosting.hostingReadiness({
 check('hosting reports missing origin',()=>assert(hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_ORIGIN:undefined},privateOrigin).missing.includes('origin_missing')));
 check('hosting rejects private origin and unsafe path',()=>assert([privateOrigin,publicOrigin+'/s/test','http://wise-sites.example.com'].every(origin=>hosting.hostingReadiness({...hostingEnv,WISE_HOSTING_ORIGIN:origin},privateOrigin).missing.includes('origin_invalid'))));
 check('hosting cannot publish with incomplete configuration',()=>assert.equal(hosting.hostingOrigin({...hostingEnv,WISE_HOSTING_FREE_CONFIRMED:'false'},privateOrigin),null));
+const filmBrief=new Function(cut(w,'function cinematicWebsiteBrief(','async function buildLiveArtifact(')+';return cinematicWebsiteBrief')();
+check('cinematic website requests get 3D scene instructions',()=>{const t=filmBrief('Build a coffee shop with smooth 3D animations');assert(t.includes('preserve-3d')&&t.includes('translateZ')&&t.includes('rotateX/rotateY')&&t.includes('prefers-reduced-motion'))});
+check('ordinary website requests do not force cinematic',()=>assert.equal(filmBrief('Build a simple shop'),'')); 
+check('explicit animation removal respected',()=>assert.equal(filmBrief('Remove cinematic animations',{html:'<style>.scene{transform-style:preserve-3d}</style>'}),''));
+check('cinematic style preserved on unrelated edits',()=>assert(filmBrief('Change the menu price',{html:'<style>.scene{transform-style:preserve-3d}</style>'}).includes('CINEMATIC REQUIREMENT')));
+check('new website opens its workspace after busy clears',()=>assert(a.includes('pendingWebsiteWorkspace={g,chat:id,id:data.message.id}')&&a.includes('render();flushWebsiteWorkspace();')));
+check('workspace retains explicit script permission',()=>assert(a.includes("frame.setAttribute('sandbox','')")&&a.includes("running?'allow-scripts':''")&&a.includes("run.dataset.websiteRun='true'")));
+check('workspace source is displayed as text only',()=>assert(a.includes('source.textContent=artifactContext.artifact.html')&&a.includes('source.hidden=!visible')));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
