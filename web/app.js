@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.67';
+const APP_VERSION='0.8.68';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1401,7 +1401,7 @@ const TOOL_SHOWCASES={
 };
 /* Curated local action demos. No AI calls, real accounts, publishing or external actions. */
 const TOOL_ACTION_DEMOS=Object.freeze({
- 'Images':{label:'IMAGE STUDIO',prompt:'Create a cinematic mountain campaign.',phases:['Write prompt','Generate image','Compare result'],files:[]},
+ 'Images':{label:'IMAGE STUDIO',prompt:'Create a cinematic editorial image.',phases:['Write prompt','Generate image','Compare result'],files:[]},
  'Videos':{label:'UGC STORYBOARD',prompt:'A 15-second creator product commercial.',phases:['Plan the shots','Edit timeline','Review storyboard'],files:[]},
  'Developer Workspace':{label:'CODE WORKSPACE',prompt:'Build a responsive product card.',phases:['Write request','Edit source','Inspect result'],files:[['index.html','<article class="product">\n  <h2>Studio One</h2>\n  <button>Explore</button>\n</article>'],['style.css','.product {\n  display: grid;\n  gap: 12px;\n  border-radius: 20px;\n}'],['app.js','// Example UI interaction\nbutton.onclick = () => {\n  button.textContent = "Selected";\n};']]},
  'Project Builder':{label:'PROJECT BUILDER',prompt:'Build a premium coffee shop website.',phases:['Describe idea','Create files','Try frontend'],files:[['index.html','Responsive storefront'],['style.css','Layout and animation'],['app.js','Sample cart interaction'],['README.md','Project instructions']]},
@@ -1427,7 +1427,7 @@ function renderToolActionDemo(panel,name,phase,advance,replay,photoURL){
  const top=el('div','wise-demo-top');const dots=el('span','wise-demo-lights','•••');top.append(dots,el('small','',c.label),el('small','wise-demo-example','SIMULATION'));panel.append(top);
  const body=el('div','wise-demo-body');panel.append(body);
  const prompt=()=>{body.append(el('span','wise-demo-label','Example prompt'),el('div','wise-demo-prompt wise-demo-typing',c.prompt));};
- const progress=(label,percent)=>{const bar=el('div','wise-demo-progress');bar.setAttribute('aria-label',label);const fill=el('span','wise-demo-fill');fill.style.setProperty('--demo-progress',percent+'%');bar.append(fill);body.append(row(label,percent+'%'),bar);};
+ const progress=(label,percent)=>{const bar=el('div','wise-demo-progress');bar.setAttribute('aria-label',label);const fill=el('span','wise-demo-fill');fill.style.setProperty('--demo-progress','0%');bar.append(fill);const line=row(label,'0%');line.lastElementChild.classList.add('wise-demo-percent');body.append(line,bar);};
  const photo=(cls)=>{const img=el('img',cls);img.alt='Illustrative stock photo';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=photoURL;return img};
  const fileRows=()=>{for(const f of c.files)body.append(row(f[0],f[1].includes('\n')?'Source':f[1]));};
  if(phase===0){prompt();}
@@ -1509,6 +1509,64 @@ const SHOWCASE_CHOREOGRAPHY=Object.freeze({
  'WISE Academy':[{selector:'.wise-demo-tab:nth-child(2)'}],
  'Customize':[{selector:'.wise-demo-tab:nth-child(2)'},{selector:'.wise-demo-tab:nth-child(1)'}]
 });
+// Each film uses a shared physical camera rig, with a tool-specific shot list.
+const SPATIAL_SHOTS=Object.freeze({
+ 'Images':['Creative brief','Image treatment','Compare output'],
+ 'Videos':['Ad concept','Shot sequence','Storyboard review'],
+ 'Developer Workspace':['Product brief','Source editor','File review'],
+ 'Project Builder':['Website brief','Source files','Storefront demo'],
+ 'WISE Hosting':['Select project','Prepare assets','Review requirements'],
+ 'Deep Research':['Question','Evidence cards','Sample findings'],
+ 'WISE Agent':['Objective','Plan of action','Checklist'],
+ 'Projects':['Workspace','Conversation set','Project content'],
+ 'Scheduled':['Task','Timing','Schedule preview'],
+ 'Connected Apps':['Choose service','Permission map','Scope review'],
+ 'Game Studio':['World concept','Mission design','Checkpoint'],
+ 'Cyber Lab':['Review scope','Safeguards','Recommendations'],
+ 'WISE Connect':['Workflow brief','Trigger and action','Local test'],
+ 'Social Manager':['Campaign brief','Content plan','Copy preview'],
+ 'WISE Academy':['Topic','Lesson','Knowledge check'],
+ 'Customize':['Preferences','Appearance','Theme preview']
+});
+// Camera positions are in CSS pixels and degrees: [x,y,z,pitch,yaw,roll].
+const SPATIAL_CAMERA=Object.freeze({
+ 'Images':[[4,4,-45,3,-19,-3],[-6,2,35,-3,11,1],[0,-4,25,0,0,0]],
+ 'Videos':[[-6,4,-55,8,17,2],[5,-3,20,-5,-15,-2],[0,-2,30,1,2,0]],
+ 'Developer Workspace':[[3,3,-40,7,-16,-2],[-4,0,38,-3,16,1],[0,-4,25,0,-2,0]],
+ 'Project Builder':[[-3,3,-50,6,13,2],[3,-2,32,-4,-15,-1],[0,0,35,0,0,0]],
+ 'Connected Apps':[[0,4,-55,9,-22,-3],[0,-3,18,-8,21,2],[0,-4,34,0,0,0]],
+ 'WISE Hosting':[[4,5,-45,8,-12,-1],[-5,1,20,-7,10,1],[0,-2,35,0,-2,0]],
+ 'Deep Research':[[2,6,-40,6,13,1],[-3,-2,25,-5,-11,-1],[0,-4,32,0,1,0]],
+ 'WISE Agent':[[5,3,-42,4,-15,-2],[-2,-1,23,-5,12,1],[0,-2,33,0,0,0]],
+ 'Projects':[[-4,3,-45,7,12,1],[4,0,28,-4,-13,-1],[0,-2,29,0,0,0]],
+ 'Scheduled':[[3,4,-46,7,-10,-2],[-3,-2,24,-5,8,1],[0,-2,30,0,0,0]],
+ 'Game Studio':[[-5,4,-55,9,20,3],[5,-2,23,-7,-18,-2],[0,-3,35,0,0,0]],
+ 'Cyber Lab':[[4,3,-44,6,-16,-2],[-4,-1,24,-5,12,1],[0,-2,31,0,0,0]],
+ 'WISE Connect':[[4,3,-43,6,-20,-2],[-4,-2,20,-5,18,2],[0,-2,32,0,0,0]],
+ 'Social Manager':[[-3,3,-45,6,15,2],[3,-2,24,-5,-11,-1],[0,-2,30,0,0,0]],
+ 'WISE Academy':[[3,4,-43,6,-12,-1],[-3,-2,24,-5,11,1],[0,-2,31,0,0,0]],
+ 'Customize':[[-4,4,-42,5,14,1],[4,-2,23,-4,-14,-1],[0,-2,30,0,0,0]]
+});
+function spatialCameraFrame(world,name,phase){
+ const shot=SPATIAL_CAMERA[name][phase];
+ ['x','y','z','rx','ry','rz'].forEach((axis,i)=>world.style.setProperty('--cam-'+axis,shot[i]+(i<3?'px':'deg')));
+}
+function spatialIllustration(node,name,phase,photo){
+ node.replaceChildren();node.dataset.kind=name;node.dataset.phase=String(phase);
+ const make=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;if(text!==undefined)x.textContent=text;return x};
+ if(name==='Images'||name==='Videos'||name==='Social Manager'){
+  const img=make('img','wise-spatial-print');img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.src=photo;img.onerror=()=>img.remove();node.append(img);
+  if(name==='Videos')node.append(make('span','wise-spatial-filmframe',phase===0?'00:00':phase===1?'00:08':'00:15'));
+ }else if(name==='Connected Apps'||name==='WISE Connect'){
+  for(const [i,s] of ['Drive','GitHub','Dropbox'].entries()){const n=make('span','wise-spatial-chip',name==='WISE Connect'?['Trigger','Format','Preview'][i]:s);node.append(n)}
+ }else if(name==='Developer Workspace'){
+  for(const line of phase===0?['index.html','style.css','app.js']:phase===1?['<article>','  <button>','</article>']:['.product {','  display: grid;','}'])node.append(make('code','wise-spatial-code-line',line));
+ }else if(name==='Project Builder'||name==='WISE Hosting'){
+  const site=make('div','wise-spatial-mini-site');site.append(make('small','','STUDIO COFFEE'),make('b','','Morning ritual.'),make('span','','Explore menu'));node.append(site);
+ }else{
+  for(let i=0;i<3;i++){const line=make('span','wise-spatial-mini-row');line.append(make('i','',String(i+1)),make('b','',TOOL_ACTION_DEMOS[name].phases[i]));node.append(line)}
+ }
+}
 let toolShowcase=null;
 function closeToolShowcase(){
  const d=toolShowcase;if(!d)return;toolShowcase=null;
@@ -1527,13 +1585,19 @@ function openTool(name){
  const nav=make('div','wise-showcase-nav');nav.append(back);bar.append(brand,nav);
  const hero=make('div','wise-showcase-hero');hero.classList.add('has-action-demo');
  const photo=make('img','wise-showcase-photo');photo.alt='';photo.decoding='async';photo.referrerPolicy='no-referrer';photo.onerror=()=>photo.remove();photo.src=config.photo;
- const shade=make('div','wise-showcase-shade');shade.setAttribute('aria-hidden','true');const depth=make('div','wise-showcase-depth');
+ const shade=make('div','wise-showcase-shade');shade.setAttribute('aria-hidden','true');
+ const world=make('div','wise-spatial-world');const depth=make('div','wise-showcase-depth wise-spatial-rig');
+ const floor=make('div','wise-spatial-floor');floor.setAttribute('aria-hidden','true');
+ const plate=make('div','wise-spatial-plate');plate.setAttribute('aria-hidden','true');const plateLabel=make('span','wise-spatial-label'),plateValue=make('strong','wise-spatial-value');const visual=make('div','wise-spatial-illustration');plate.append(plateLabel,plateValue,visual);
+ const slate=make('div','wise-spatial-slate');slate.setAttribute('aria-hidden','true');const slateNo=make('span','wise-spatial-label'),slateTitle=make('strong','wise-spatial-value');slate.append(slateNo,slateTitle);
+ const device=make('div','wise-spatial-device');const deviceBack=make('div','wise-spatial-back');deviceBack.setAttribute('aria-hidden','true');
  const icon=make('div','wise-showcase-orb');const item=TOOL_CARDS.find(x=>x[0]===name);icon.append(wiseToolMark(name,item?.[1]||'chat'));
  const scene=make('div','wise-showcase-scene'),tag=make('small','wise-showcase-kicker',config.ready?'WISE IN ACTION':'CONCEPT PREVIEW'),stage=make('strong','wise-showcase-stage'),detail=make('span','wise-showcase-detail');scene.append(tag,stage,detail);
- const actionPanel=make('section','wise-action-demo');actionPanel.inert=true;actionPanel.setAttribute('aria-hidden','true');depth.append(icon,actionPanel,scene);
+ const actionPanel=make('section','wise-action-demo');actionPanel.inert=true;actionPanel.setAttribute('aria-hidden','true');device.append(deviceBack,actionPanel);depth.append(floor,plate,slate,icon,device);
  const cursor=make('div','wise-showcase-cursor');cursor.setAttribute('aria-hidden','true');cursor.hidden=true;cursor.innerHTML='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2L21 16L13 17L9 25L3 2Z" fill="white" stroke="#10131a" stroke-width="1.5" stroke-linejoin="round"/></svg>';
- hero.append(photo);const film=mountShowcaseFilm(hero,name);hero.append(shade,depth,cursor);
- const copy=make('div','wise-showcase-copy'),statusLabel=make('small','wise-showcase-status',config.ready?'Illustrative demo · no live action':'Concept only · not connected'),title=make('h2','',config.headline),description=make('p','',config.description);copy.append(statusLabel,title,description);
+ const scenery=make('div','wise-spatial-scenery');scenery.append(photo);const film=mountShowcaseFilm(scenery,name);world.append(scenery,depth);hero.append(shade,world,scene,cursor);
+ d.dataset.spatial='true';hero.dataset.tool=name;
+ const copy=make('div','wise-showcase-copy'),statusLabel=make('small','wise-showcase-status',config.ready?'Illustrative demo · no live action':'Concept only · not connected'),description=make('p','',config.description);copy.append(statusLabel,description);
  const controls=make('div','wise-showcase-controls'),dots=make('div','wise-showcase-dots');
  const timebar=make('span','wise-showcase-timebar');for(let i=0;i<3;i++)dots.append(make('span','wise-showcase-dot'));dots.setAttribute('aria-hidden','true');controls.append(dots,timebar);
  let cancelled=false,finished=false,transitioning=false;const timers=new Set();
@@ -1543,16 +1607,24 @@ function openTool(name){
  const move=(target)=>{if(!target||!target.isConnected)return;const bounds=actionPanel.getBoundingClientRect();const initial=target.getBoundingClientRect();if(initial.bottom>bounds.bottom)actionPanel.scrollTop+=initial.bottom-bounds.bottom+8;if(initial.top<bounds.top)actionPanel.scrollTop-=bounds.top-initial.top+8;const r=target.getBoundingClientRect(),h=hero.getBoundingClientRect();cursor.style.setProperty('--cursor-x',Math.max(6,Math.min(h.width-24,r.left-h.left+r.width*.64))+'px');cursor.style.setProperty('--cursor-y',Math.max(6,Math.min(h.height-30,r.top-h.top+r.height*.62))+'px');cursor.hidden=false;cursor.classList.remove('is-clicking')};
  const hit=(target,fn)=>{if(!target||!actionPanel.contains(target))return;move(target);later(280,()=>{if(!actionPanel.contains(target))return;cursor.classList.add('is-clicking');fn();later(140,()=>cursor.classList.remove('is-clicking'))})};
  const type=(node,text,ms,done=()=>{})=>{if(!node){done();return}node.textContent='';node.classList.add('is-auto-typing');const n=Math.max(1,text.length),step=Math.max(16,Math.round(ms/n));let i=0;const tick=()=>{if(!actionPanel.contains(node))return;node.textContent=text.slice(0,++i);if(i<n)later(step,tick);else{node.classList.remove('is-auto-typing');done()}};tick()};
- const show=(i)=>{const next=config.scenes[i];stage.textContent=next[0];detail.textContent=next[1];hero.dataset.scene=String(i);d.dataset.scene=String(i);renderToolActionDemo(actionPanel,name,i,()=>{if(i===0)runAction()},()=>{},config.photo);for(const n of actionPanel.querySelectorAll('button,input,summary,[tabindex]'))n.tabIndex=-1;for(let j=0;j<dots.children.length;j++)dots.children[j].dataset.active=j<=i?'true':'false'};
- const enter=()=>{if(!alive()||!config.ready)return;closeToolShowcase();launchTool(name)};
+ const show=(i)=>{const next=config.scenes[i];stage.textContent=next[0];detail.textContent=next[1];hero.dataset.scene=String(i);d.dataset.scene=String(i);
+  spatialCameraFrame(world,name,i);spatialIllustration(visual,name,i,config.photo);const c=TOOL_ACTION_DEMOS[name];plateLabel.textContent=['01 / INPUT','02 / ACTION','03 / RESULT'][i];plateValue.textContent=c.phases[i];slateNo.textContent='SHOT 0'+(i+1);slateTitle.textContent=SPATIAL_SHOTS[name][i];
+  renderToolActionDemo(actionPanel,name,i,()=>{if(i===0)runAction()},()=>{},config.photo);for(const n of actionPanel.querySelectorAll('button,input,summary,[tabindex]'))n.tabIndex=-1;for(let j=0;j<dots.children.length;j++)dots.children[j].dataset.active=j<=i?'true':'false'};
+
+ const enter=()=>{if(!alive()||!config.ready)return;const animate=transitioning&&!preference.matches;closeToolShowcase();if(animate){document.body.classList.add('wise-spatial-arrival');setTimeout(()=>document.body.classList.remove('wise-spatial-arrival'),550)}launchTool(name)};
  const skip=make('button','wise-showcase-back wise-showcase-skip','Skip intro');skip.type='button';skip.onclick=enter;if(config.ready)nav.prepend(skip);
- const end=()=>{if(!alive()||finished)return;finished=true;cursor.hidden=true;if(!config.ready){d.dataset.playing='false';d.dataset.complete='true';statusLabel.textContent='Concept only · not connected';back.textContent='Done';if(film)film.pause();return}transitioning=true;d.dataset.handoff='true';statusLabel.textContent='Opening '+name+'…';later(720,enter)};
- const result=()=>{show(2);const steps=SHOWCASE_CHOREOGRAPHY[name]||[];let offset=200;
+ const end=()=>{if(!alive()||finished)return;finished=true;cursor.hidden=true;if(!config.ready){d.dataset.playing='false';d.dataset.complete='true';statusLabel.textContent='Concept only · not connected';back.textContent='Done';if(film)film.pause();return}transitioning=true;d.dataset.handoff='true';statusLabel.textContent='Opening '+name+'…';later(950,enter)};
+ const result=()=>{show(2);const steps=SHOWCASE_CHOREOGRAPHY[name]||[];let offset=780;
   for(const step of steps){if(step.values){for(const value of step.values){const time=offset;later(time,()=>{const target=actionPanel.querySelector(step.selector);hit(target,()=>{target.value=String(value);target.dispatchEvent(new Event('input',{bubbles:true}))})});offset+=480}}else{for(let j=0;j<(step.repeat||1);j++){const time=offset;later(time,()=>{const target=actionPanel.querySelector(step.selector);hit(target,()=>target.click())});offset+=520}}}
-  later(Math.max(1750,offset+450),end);
+  later(Math.max(2150,offset+520),end);
  };
- function runAction(){if(!alive()||d.dataset.scene!=='0')return;show(1);cursor.hidden=true;if(name==='Developer Workspace'){const code=actionPanel.querySelector('.wise-demo-code');if(code)type(code,code.textContent,1000)}later(1650,result)}
- const begin=()=>{clear();finished=false;transitioning=false;delete d.dataset.handoff;delete d.dataset.complete;back.textContent='Close';statusLabel.textContent=config.ready?'Illustrative demo · no live action':'Concept only · not connected';show(0);d.dataset.playing='true';if(film?.isConnected)film.play().catch(()=>{});const p=actionPanel.querySelector('.wise-demo-prompt');const runWhenTyped=()=>later(180,()=>{const run=actionPanel.querySelector('[data-demo-run]');if(run)hit(run,()=>run.click());else runAction()});if(p)move(p);type(p,TOOL_ACTION_DEMOS[name].prompt,1150,runWhenTyped)};
+ function runAction(){if(!alive()||d.dataset.scene!=='0')return;show(1);cursor.hidden=true;
+  if(name==='Developer Workspace'){const code=actionPanel.querySelector('.wise-demo-code');if(code)type(code,code.textContent,1150)}
+  const fill=actionPanel.querySelector('.wise-demo-fill'),percent=actionPanel.querySelector('.wise-demo-percent');
+  if(fill&&percent){for(let i=1;i<=10;i++)later(i*145,()=>{if(!actionPanel.contains(fill))return;fill.style.setProperty('--demo-progress',(i*10)+'%');percent.textContent=(i*10)+'%'})}
+  later(1800,result)
+ }
+ const begin=()=>{clear();finished=false;transitioning=false;delete d.dataset.handoff;delete d.dataset.complete;back.textContent='Close';statusLabel.textContent=config.ready?'Illustrative demo · no live action':'Concept only · not connected';show(0);d.dataset.playing='true';if(film?.isConnected)film.play().catch(()=>{});const p=actionPanel.querySelector('.wise-demo-prompt');if(p)p.textContent='';const runWhenTyped=()=>later(180,()=>{const run=actionPanel.querySelector('[data-demo-run]');if(run)hit(run,()=>run.click());else runAction()});later(650,()=>{if(p)move(p);type(p,TOOL_ACTION_DEMOS[name].prompt,1150,runWhenTyped)})};
  const visibility=()=>{if(document.hidden){clear();if(transitioning){finished=false;transitioning=false;delete d.dataset.handoff}}else if(toolShowcase===d&&!finished&&!preference.matches)begin()};
  const reduced=()=>{if(preference.matches&&toolShowcase===d){clear();if(config.ready)enter();else{show(2);finished=true;back.textContent='Done'}}};
  d.disposeShowcase=()=>{cancelled=true;clear();document.removeEventListener('visibilitychange',visibility);preference.removeEventListener?.('change',reduced)};
