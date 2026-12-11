@@ -27,4 +27,13 @@ check('market key gate',()=>assert(w.includes('WISE_MARKET_KEYS_FREE_CONFIRMED')
 check('integration health',()=>assert(w.includes('async function pluginHealth')&&a.includes('pluginHealthRun')));
 check('connector adapters',()=>assert(w.includes('GOOGLE_CONNECTORS')&&w.includes('githubVerifyInstallation')&&w.includes('EXTERNAL_CONNECTORS')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
+const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
+const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
+check('research command not duplicated',()=>assert.equal(handoff.researchDraft('/research '),'/research '));
+check('research does not overwrite other commands',()=>assert.equal(handoff.researchDraft('/market binance BTCUSD 30m'),null));
+check('research plain draft preserved',()=>assert.equal(handoff.researchDraft('Gold analysis'),'/research Gold analysis'));
+check('research setup checked',()=>assert(handoff.toolLaunchBlock('Deep Research',{...readyState,searchEnabled:false})));
+check('busy tool handoff reports blocker',()=>assert(handoff.toolLaunchBlock('Images',{...readyState,imageBusy:true})));
+check('available tool opens',()=>assert.equal(handoff.toolLaunchBlock('Images',readyState),''));
+check('cinematic timeline does not stop silently on busy',()=>assert(a.includes('const alive=()=>toolShowcase===d&&!cancelled&&d.open&&!!session;')));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
