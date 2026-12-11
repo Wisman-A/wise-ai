@@ -1,0 +1,12 @@
+{
+  "name": "wise-sites",
+  "main": "hosting-worker.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "WISE_HOSTING_KV",
+      "id": "c02f51c5ec60448282fa896c65afdd04"
+    }
+  ]
+}
