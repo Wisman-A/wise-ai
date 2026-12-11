@@ -459,3 +459,14 @@ dialog.wise-tool-showcase[open]{display:flex;flex-direction:column;align-items:s
 @media(max-width:360px){[data-cinematic=true] .wise-showcase-depth{padding:10px}[data-cinematic=true] .wise-showcase-brand{font-size:9px}[data-cinematic=true] .wise-showcase-copy{padding-inline:15px}[data-cinematic=true] .wise-action-demo{width:100%}}
 @media(max-height:560px){.wise-tool-showcase[data-cinematic=true]{justify-content:flex-start}[data-cinematic=true] .wise-showcase-hero{height:280px}[data-cinematic=true] .wise-showcase-copy h2{font-size:23px}}
 @media(prefers-reduced-motion:reduce){[data-cinematic=true] .wise-showcase-photo,[data-cinematic=true] .wise-action-demo{transform:none;animation:none!important}[data-cinematic=true] .wise-showcase-cursor{display:none!important}}
+
+.wise-tool-showcase[data-cinematic=true]{justify-content:safe center}
+.wise-demo-connection-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:relative;text-align:center;isolation:isolate}
+.wise-demo-hub{grid-column:1/-1;justify-self:center;border:1px solid var(--showcase-accent);border-radius:7px;padding:5px 12px;font-size:12px;letter-spacing:.12em;color:var(--showcase-accent);background:#111a24;z-index:1}
+.wise-demo-connection-map:before{content:"";position:absolute;left:16%;right:16%;top:23px;height:24px;border:1px solid var(--showcase-accent);border-bottom:0;border-radius:9px 9px 0 0;opacity:.5;z-index:-1}
+.wise-demo-connection-node{display:grid;justify-items:center;gap:2px;font-size:9px;padding:5px 3px;border-radius:8px;background:#172335;border:1px solid #ffffff20}
+.wise-demo-connection-node b{font-size:17px;line-height:1;color:var(--showcase-accent)}
+[data-playing=true] .wise-demo-connection-node{animation:wiseNodeConnect .55s ease both}
+[data-playing=true] .wise-demo-connection-node:nth-child(3){animation-delay:.24s}
+[data-playing=true] .wise-demo-connection-node:nth-child(4){animation-delay:.48s}
+@keyframes wiseNodeConnect{from{transform:translateY(9px) scale(.85);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
