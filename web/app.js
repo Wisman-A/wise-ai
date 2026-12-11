@@ -8,7 +8,7 @@ function iconMarkup(name){const template=document.createElement('template');temp
 function button(label,fn,icon){const b=document.createElement('button');if(icon)b.append(iconMarkup(icon));const s=document.createElement('span');s.textContent=label;b.append(s);b.onclick=fn;return b}
 let aiEnabled=false,refreshJob=null,restoring=false,updatePending=false,updateChecking=false;
 let blueprintEpoch=0;
-const APP_VERSION='0.8.68';
+const APP_VERSION='0.8.69';
 let pendingMedia=null,mediaEpoch=0,mediaPreviewURL=null;
 let showArchivedChats=false,showArchivedProjects=false;
 let searchEnabled=false,searchNext=false,imageNext=false,agentMode=false;
@@ -1083,7 +1083,22 @@ async function removeHostedSite(id){
  catch(e){if(g===generation&&epoch===hostingEpoch)hostingStatus(e.message||'Unpublish failed.')}
  finally{if(g===generation&&epoch===hostingEpoch){hostingBusy=false;hostingControls();if(success)void refreshHosting()}}
 }
-function openDeepResearch(){if(!session||busy)return;if(!searchEnabled){status('Deep Research needs the Tavily Free plan key.');return}if(document.body.dataset.page!=='home')switchWorkspace('home');const p=$('prompt');if(!p.value.trim())p.value='/research ';else if(!deepResearchIntent(p.value))p.value='/research '+p.value;resizeComposer();p.focus();status('Deep Research · up to 2 basic search credits')}
+function researchDraft(value){
+ const raw=String(value||'');if(!raw.trim())return '/research ';
+ if(/^\/research(?:\s|$)/i.test(raw.trim()))return raw.trim()==='/research'?'/research ':raw;
+ if(deepResearchIntent(raw))return raw;
+ // Do not turn another explicit tool command into a research query.
+ if(/^\/[a-z][\w-]*(?:\s|$)/i.test(raw.trim()))return null;
+ return '/research '+raw;
+}
+function openDeepResearch(){
+ if(!session||busy)return false;
+ if(!searchEnabled){showToolNotice('Deep Research · Web search is not configured. A Tavily key and permitted plan are required.');return false}
+ if(document.body.dataset.page!=='home')switchWorkspace('home');
+ const p=$('prompt'),draft=researchDraft(p.value);
+ if(draft===null){status('Existing command preserved. Finish or clear it before starting Deep Research.');p.focus();return false}
+ setAgentMode(false);setImageNext(false);setSearchNext(false);p.value=draft;resizeComposer();p.focus();status('Deep Research · up to 2 basic search credits');return true
+}
 function openWiseAgent(){if(!session||busy)return;if(document.body.dataset.page!=='home')switchWorkspace('home');setImageNext(false);setSearchNext(false);setAgentMode(true);const p=$('prompt');p.value=p.value.replace(/^\/agent(?:-web)?(?:\s+|$)/i,'');resizeComposer();p.focus();status('WISE Agent · Ready. Tap the globe for optional web research.');}
 const WISE_PLUGINS=[["gmail","Gmail","Email and inbox","https://mail.google.com","Productivity"],["drive","Google Drive","Drive, Docs, Sheets and Slides","https://drive.google.com","Productivity"],["calendar","Google Calendar","Calendar and events","https://calendar.google.com","Productivity"],["outlook","Outlook Email","Email and inbox","https://outlook.live.com","Productivity"],["canva","Canva","Graphics and creative designs","https://www.canva.com","Creative"],["github","GitHub","Browse public repositories","https://github.com","Developer",true],["wikipedia","Wikipedia","Search public encyclopedia articles","https://www.wikipedia.org","Research",true],["openlibrary","Open Library","Find books and authors","https://openlibrary.org","Research",true],["pypi","PyPI","Look up Python package metadata","https://pypi.org","Developer",true],["supabase","Supabase","Database and authentication","https://supabase.com","Developer"],["cloudflare","Cloudflare","Hosting and deployment","https://www.cloudflare.com","Developer"],["figma","Figma","UI and UX design","https://www.figma.com","Creative"],["notion","Notion","Notes and workspaces","https://www.notion.so","Productivity"],["slack","Slack","Team communication","https://slack.com","Productivity"],["teams","Microsoft Teams","Meetings and collaboration","https://teams.microsoft.com","Productivity"],["onedrive","OneDrive","Cloud files","https://onedrive.live.com","Productivity"],["dropbox","Dropbox","Cloud files","https://www.dropbox.com","Productivity"],["trello","Trello","Task boards","https://trello.com","Productivity"],["asana","Asana","Project management","https://asana.com","Productivity"],["linear","Linear","Issue tracking","https://linear.app","Developer"],["gitlab","GitLab","Search public projects","https://gitlab.com","Developer",true],["vercel","Vercel","Web deployment","https://vercel.com","Developer"],["netlify","Netlify","Web deployment","https://www.netlify.com","Developer"],["firebase","Firebase","App backend","https://firebase.google.com","Developer"],["youtube","YouTube","Search public videos","https://www.youtube.com","Media",true],["spotify","Spotify","Music and podcasts","https://open.spotify.com","Media"],["instagram","Instagram","Social media","https://www.instagram.com","Media"],["facebook","Facebook","Social media","https://www.facebook.com","Media"],["whatsapp","WhatsApp","Messaging","https://www.whatsapp.com","Media"],["telegram","Telegram","Messaging","https://telegram.org","Media"],["heygen","HeyGen","AI video creation","https://www.heygen.com","Creative"],["adobe","Adobe Express","Creative design","https://www.adobe.com/express/","Creative"],["microsoft","Microsoft 365","Office documents","https://www.microsoft365.com","Productivity"],["maps","Google Maps","Places and maps","https://maps.google.com","Research"]];
 WISE_PLUGINS.push(...[["tradingview","TradingView","Trading charts and technical analysis","https://www.tradingview.com","Trading"],["gocharting","GoCharting","Order flow, options chain and volume profile","https://gocharting.com","Trading"],["mt5","MetaTrader 5","Forex, gold and broker charts","https://www.metatrader5.com","Trading"],["forexfactory","Forex Factory","Economic calendar and forex news","https://www.forexfactory.com","Trading"],["investing","Investing.com","Market news and economic calendar","https://www.investing.com","Trading"],["binance","Binance Market Data","Spot candles, RSI, SMA and volume","https://www.binance.com","Trading",true],["dexscreener","DEX Screener","DEX pairs, meme coins, liquidity and volume","https://dexscreener.com","Trading",true],["frankfurter","Frankfurter FX","Daily forex reference rates","https://frankfurter.dev","Trading",true],["coingecko","CoinGecko","Crypto market research · owner API key required","https://www.coingecko.com","Trading",true],["coinmarketcap","CoinMarketCap","Crypto market research · owner API key required","https://coinmarketcap.com","Trading",true],["cme","CME Group","Gold futures and options market information","https://www.cmegroup.com","Trading"],["fred","FRED","Macroeconomic and interest rate data · owner API key required","https://fred.stlouisfed.org","Trading",true],["myfxbook","Myfxbook","Forex analytics and economic calendar","https://www.myfxbook.com","Trading"],["coinbase","Coinbase","Public spot candles and indicators","https://www.coinbase.com","Trading",true],["kraken","Kraken","Public spot candles and indicators","https://www.kraken.com","Trading",true]]);
@@ -1356,7 +1371,34 @@ $('connectImport').onclick=async()=>{
  if(!language||f.code.length>18000)return;
  closeConnectedApps();loadDevState({name,language,code:f.code});devDirty=true;$('devAction').value='review';openDeveloper();devStatus('Imported public GitHub source · local copy only. Review before running or sharing.');
 };
-function launchTool(name){if(name==='Connected Apps'){openConnectedApps();return}if(name==='WISE Hosting'){openHosting();return}if(name==='Project Builder'){openProjectBuilder();return}if(name==='Developer Workspace'){openDeveloper();return}if(name==='WISE Agent'){openWiseAgent();return}if(name==='Deep Research'){openDeepResearch();return}if(name==='Images'){openImages();return}if(name==='Customize'){if(mobile.matches)sidebar(true);showSide('settings');return}if(name==='Projects'){if(mobile.matches)sidebar(true);showSide('more');$('projects').scrollIntoView({block:'nearest'});return}const item=TOOL_CARDS.find(x=>x[0]===name);$('toolNotice').textContent=name+' · '+(item?.[3]||'Not connected yet');$('toolNotice').hidden=false}
+function showToolNotice(message){
+ status(message);const note=$('toolNotice');note.textContent=message;note.hidden=false;
+}
+function toolLaunchBlock(name,state){
+ if(!state.session)return 'Sign in to open this tool.';
+ if(state.busy)return 'WISE AI is finishing another task. Open this tool again when it is ready.';
+ if((name==='Connected Apps'||name==='Developer Workspace')&&state.devBusy)return 'The developer workspace is finishing a task.';
+ if(name==='Project Builder'&&state.pbBusy)return 'Project Builder is finishing a task.';
+ if(name==='WISE Hosting'&&state.hostingBusy)return 'WISE Hosting is finishing a task.';
+ if(name==='Images'&&state.imageBusy)return 'Image Studio is finishing an image request.';
+ if(name==='Deep Research'&&!state.searchEnabled)return 'Deep Research · Web search is not configured. A Tavily key and permitted plan are required.';
+ return '';
+}
+function launchTool(name){
+ const block=toolLaunchBlock(name,{session:!!session,busy,devBusy,pbBusy,hostingBusy,imageBusy,searchEnabled});
+ if(block){showToolNotice(block);return false}
+ $('toolNotice').hidden=true;
+ if(name==='Connected Apps'){openConnectedApps();return true}
+ if(name==='WISE Hosting'){openHosting();return true}
+ if(name==='Project Builder'){openProjectBuilder();return true}
+ if(name==='Developer Workspace'){openDeveloper();return true}
+ if(name==='WISE Agent'){openWiseAgent();return true}
+ if(name==='Deep Research')return openDeepResearch();
+ if(name==='Images'){openImages();return true}
+ if(name==='Customize'){if(mobile.matches)sidebar(true);showSide('settings');return true}
+ if(name==='Projects'){if(mobile.matches)sidebar(true);showSide('more');$('projects').scrollIntoView({block:'nearest'});return true}
+ const item=TOOL_CARDS.find(x=>x[0]===name);showToolNotice(name+' · '+(item?.[3]||'Not connected yet'));return false
+}
 const WISE_TOOL_MARKS={"WISE Agent":"<path d=\"M12 2.5 14.8 9.2 21.5 12 14.8 14.8 12 21.5 9.2 14.8 2.5 12 9.2 9.2z\"/><path d=\"M19 2v4m-2-2h4\"/>","Projects":"<path d=\"M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v1M3 9h18l-2 11H3z\"/><path d=\"M8 14h8\"/>","Images":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><circle cx=\"15.5\" cy=\"8.5\" r=\"1.6\"/><path d=\"m3 16 5-5 5 5 3-3 5 5\"/>","Videos":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m10 9 5 3-5 3zM6 2v3m12-3v3M6 19v3m12-3v3\"/>","Scheduled":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 3v4m10-4v4M3 10h18\"/><circle cx=\"12\" cy=\"15.5\" r=\"3\"/><path d=\"M12 13.6v2l1.3.7\"/>","Developer Workspace":"<rect x=\"2.5\" y=\"3.5\" width=\"19\" height=\"17\" rx=\"3\"/><path d=\"M2.5 8h19M6 6h.01M9 6h.01M8.5 11.5 5.5 14.5 8.5 17.5M15.5 11.5l3 3-3 3M13.5 11l-3 7\"/>","Project Builder":"<path d=\"m12 2.5 9 5-9 5-9-5zM3 7.5v9l9 5 9-5v-9M12 12.5v9M7.5 5l9 5\"/><path d=\"m16 14 2 1.2\"/>","WISE Hosting":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"7\" rx=\"2\"/><path d=\"M7 6.5h.01M7 17.5h.01M11 6.5h6m-6 11h6M12 10v4\"/>","Connected Apps":"<rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\"/><rect x=\"15\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\"/><rect x=\"3\" y=\"15\" width=\"6\" height=\"6\" rx=\"1.5\"/><rect x=\"15\" y=\"15\" width=\"6\" height=\"6\" rx=\"1.5\"/><path d=\"M9 6h6M6 9v6m12-6v6m-9 3h6\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","Deep Research":"<circle cx=\"10\" cy=\"10\" r=\"6.5\"/><path d=\"m15 15 6 6M7 10h6m-3-3v6M20 2v4m-2-2h4\"/>","Game Studio":"<path d=\"M7 7h10c2 0 3.5 1.6 4 4l1 5c.5 2.5-2 4-4 2l-3-3H9l-3 3c-2 2-4.5.5-4-2l1-5c.5-2.4 2-4 4-4zM7.5 9.5v5m-2.5-2.5h5M16 10.5h.01M19 13h.01\"/>","Cyber Lab":"<path d=\"m12 2 8 3v6c0 5-3.3 8.5-8 11-4.7-2.5-8-6-8-11V5z\"/><path d=\"m8 11 3 3 5-5M12 5v1\"/>","WISE Connect":"<path d=\"M9 7 11 5a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-7 0M15 17l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0\"/><path d=\"m10 14 4-4\"/>","Social Manager":"<circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><path d=\"m8.6 10.5 6.8-4m-6.8 7 6.8 4\"/>","WISE Academy":"<path d=\"m2 8 10-5 10 5-10 5zM5 10v6c4 3 10 3 14 0v-6M22 8v7\"/>","Customize":"<path d=\"M4 6h16M4 12h16M4 18h16\"/><circle cx=\"8\" cy=\"6\" r=\"2\" fill=\"var(--tool-glass-fill)\"/><circle cx=\"16\" cy=\"12\" r=\"2\" fill=\"var(--tool-glass-fill)\"/><circle cx=\"10\" cy=\"18\" r=\"2\" fill=\"var(--tool-glass-fill)\"/>"};
 function wiseToolMark(name,fallback){const mark=WISE_TOOL_MARKS[name];if(!mark)return iconMarkup(fallback);const template=document.createElement('template');template.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+mark+'</svg>';return template.content.cloneNode(true)}
 
@@ -1575,7 +1617,7 @@ function closeToolShowcase(){
  if(d.open)d.close();d.remove();
 }
 function openTool(name){
- if(!session||busy)return;const config=TOOL_SHOWCASES[name];if(!config){launchTool(name);return}
+ if(!session)return;if(busy){showToolNotice('WISE AI is finishing another task. Open this tool again when it is ready.');return}const config=TOOL_SHOWCASES[name];if(!config){launchTool(name);return}
  closeToolShowcase();
  const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
  if(config.ready&&preference.matches){launchTool(name);return}
@@ -1601,7 +1643,7 @@ function openTool(name){
  const controls=make('div','wise-showcase-controls'),dots=make('div','wise-showcase-dots');
  const timebar=make('span','wise-showcase-timebar');for(let i=0;i<3;i++)dots.append(make('span','wise-showcase-dot'));dots.setAttribute('aria-hidden','true');controls.append(dots,timebar);
  let cancelled=false,finished=false,transitioning=false;const timers=new Set();
- const alive=()=>toolShowcase===d&&!cancelled&&d.open&&!!session&&!busy;
+ const alive=()=>toolShowcase===d&&!cancelled&&d.open&&!!session;
  const later=(ms,fn)=>{const t=setTimeout(()=>{timers.delete(t);if(alive()&&!document.hidden)fn()},ms);timers.add(t);return t};
  const clear=()=>{for(const t of timers)clearTimeout(t);timers.clear();cursor.hidden=true;d.dataset.playing='false';if(film)film.pause()};
  const move=(target)=>{if(!target||!target.isConnected)return;const bounds=actionPanel.getBoundingClientRect();const initial=target.getBoundingClientRect();if(initial.bottom>bounds.bottom)actionPanel.scrollTop+=initial.bottom-bounds.bottom+8;if(initial.top<bounds.top)actionPanel.scrollTop-=bounds.top-initial.top+8;const r=target.getBoundingClientRect(),h=hero.getBoundingClientRect();cursor.style.setProperty('--cursor-x',Math.max(6,Math.min(h.width-24,r.left-h.left+r.width*.64))+'px');cursor.style.setProperty('--cursor-y',Math.max(6,Math.min(h.height-30,r.top-h.top+r.height*.62))+'px');cursor.hidden=false;cursor.classList.remove('is-clicking')};
@@ -1611,7 +1653,7 @@ function openTool(name){
   spatialCameraFrame(world,name,i);spatialIllustration(visual,name,i,config.photo);const c=TOOL_ACTION_DEMOS[name];plateLabel.textContent=['01 / INPUT','02 / ACTION','03 / RESULT'][i];plateValue.textContent=c.phases[i];slateNo.textContent='SHOT 0'+(i+1);slateTitle.textContent=SPATIAL_SHOTS[name][i];
   renderToolActionDemo(actionPanel,name,i,()=>{if(i===0)runAction()},()=>{},config.photo);for(const n of actionPanel.querySelectorAll('button,input,summary,[tabindex]'))n.tabIndex=-1;for(let j=0;j<dots.children.length;j++)dots.children[j].dataset.active=j<=i?'true':'false'};
 
- const enter=()=>{if(!alive()||!config.ready)return;const animate=transitioning&&!preference.matches;closeToolShowcase();if(animate){document.body.classList.add('wise-spatial-arrival');setTimeout(()=>document.body.classList.remove('wise-spatial-arrival'),550)}launchTool(name)};
+ const enter=()=>{if(!alive()||!config.ready)return;const animate=transitioning&&!preference.matches;closeToolShowcase();if(animate){document.body.classList.add('wise-spatial-arrival');setTimeout(()=>document.body.classList.remove('wise-spatial-arrival'),550)}if(!launchTool(name))document.body.classList.remove('wise-spatial-arrival')};
  const skip=make('button','wise-showcase-back wise-showcase-skip','Skip intro');skip.type='button';skip.onclick=enter;if(config.ready)nav.prepend(skip);
  const end=()=>{if(!alive()||finished)return;finished=true;cursor.hidden=true;if(!config.ready){d.dataset.playing='false';d.dataset.complete='true';statusLabel.textContent='Concept only · not connected';back.textContent='Done';if(film)film.pause();return}transitioning=true;d.dataset.handoff='true';statusLabel.textContent='Opening '+name+'…';later(950,enter)};
  const result=()=>{show(2);const steps=SHOWCASE_CHOREOGRAPHY[name]||[];let offset=780;
