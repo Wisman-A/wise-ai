@@ -5,8 +5,8 @@ This is an opt-in public frontend prototype publisher. It is not a full-stack de
 ## Activation (Cloudflare account owner)
 
 1. Confirm the Workers and KV free-plan limits and choose whether to enable hosting. Create a KV namespace dedicated to public WISE websites. Do not put private chat data or secrets in this namespace.
-2. Deploy `hosting-worker.js` as a separate Worker named `wise-sites`, using `wrangler.hosting.example.jsonc` as a template. Replace its placeholder namespace ID before deploying. Do not attach AI, authentication, or secret bindings to this public worker.
-3. Bind that same namespace to the private WISE AI worker with binding name `WISE_HOSTING_KV`. Add the real namespace ID to the main Wrangler config if Git deployment manages bindings; the current main config deliberately contains no fake ID.
+2. Deploy `hosting-worker.js` as a separate Worker named `wise-sites`, using the repository's `wrangler.hosting.jsonc` (now configured with the dedicated namespace). For Workers Builds, use `npx wrangler deploy --config wrangler.hosting.jsonc` as the deploy command, repository root, and Worker name `wise-sites`. Do not attach AI, authentication, or secret bindings to this public worker.
+3. Bind that same namespace to the private WISE AI worker with binding name `WISE_HOSTING_KV`. The same binding is now present in the private `wrangler.jsonc`; the existing connector KV remains separate. The owner still needs to confirm a successful deployment.
 4. Set private WISE AI Worker variables `WISE_HOSTING_ORIGIN` to the public hosting Worker's HTTPS origin (no path, and never the WISE AI login origin) and `WISE_HOSTING_FREE_CONFIRMED=true` only after confirming the desired plan. Keep these variables in deployment configuration as appropriate. Deploy both Workers and test a harmless sample before publishing real content.
 5. In WISE AI use Publish on a Live Artifact, review source and confirm public visibility; use More > WISE Hosting to manage links and unpublish.
 
