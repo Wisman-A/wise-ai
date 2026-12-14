@@ -95,3 +95,9 @@ Google/Dropbox/GitHub OAuth client id+secret pairs, `WISE_GITHUB_READ_TOKEN`,
   database row policy.
 - Link-only directory entries (Teams, Trello, Firebase, …) read nothing; that is a
   deliberate honest state, not an outage.
+
+
+## Streaming, engine health and attachments (0.8.82)
+- `/api/ai/chat` may stream SSE (`stream:true`). Events carry only reply deltas plus the final saved message; the same auth, origin and owner checks apply before any event is sent. A client abort cancels the connection and no partial message is stored.
+- Engine attempt health (`eng:*` keys in WISE_CONNECTOR_KV) stores label, ok/error, timestamp, duration and counters — never prompts, tokens or secrets. Success writes are throttled to one per engine per 10 minutes; failures are always recorded with a 30-day TTL. Exposed only to the owner via `/api/ai/engine-health`.
+- Attachments: one file per request, 6.2 MB cap on client and server, processed per request and not stored server-side; generated image cache is device-local and cleared on logout.
