@@ -108,3 +108,201 @@ Strict user-scope instructions across chat engines. Attachment analysis through 
 
 ## Core 0.7.7
 Capability-aware attachment routing: Qwen 3.8 for sampled video and complex design/OCR requests, Gemma 4 for routine images, GPT-OSS 20B for document/text analysis and GPT-OSS 120B for code/math. One selected model per request; at most one compatible fallback on failure, never on quota/rate/billing errors. The actual answering model is stored and displayed by the existing client. No UI, database, subscription or upload-limit changes. Model selection is rule-based; real inference/latency testing remains required. All Cloudflare inference shares one free quota.
+
+## Core 0.7.8
+Optional OpenRouter free integration: when an OpenRouter key is configured and the owner enables intelligent routing, explicit requests may use the free openrouter/free model with data collection denied. Automatic web search and ordinary chat remain on the existing Cloudflare engines, and an external failure falls back to the current engine. No paid provider, database or UI redesign.
+
+## Core 0.7.9
+Intelligent free routing: heuristic engine selection for each chat request across the existing free Cloudflare models, with OpenRouter only when explicitly allowed. Language tags, search, image and voice behavior are unchanged. No new key is required for local routing.
+
+## Core 0.8.0
+Smarter web search and direct links: official-website requests in Swahili and English are recognized, sources ranked with authority scoring, and answers list the top matching domains with a check-the-domain caution instead of guessed URLs. The existing Tavily free-plan gate and consent apply; no fabricated links.
+
+## Core 0.8.1
+Source-grounded news and web consent: news answers require actual source excerpts, publication dates are distinguished from event dates, and undated reports are not presented as today's news. Automatic searches still require the existing web consent dialog. No date verification is implied.
+
+## Core 0.8.2
+Remove browser popups: native confirm/prompt popups replaced by the in-app wiseAction confirmation dialog with optional details input (Continue/Save). Session clearing and logout close all dialogs as before.
+
+## Core 0.8.3
+Direct chat image generation: clear image requests in chat are prepared into an English FLUX.1 prompt (translating Swahili when needed while preserving subject, layout, colors and requested lettering) and generated directly in the conversation through the existing image engine and shared quota.
+
+## Core 0.8.4
+Studio subject guard and visible version: a requested studio resolves to a physical place rather than a portrait, objects and places are never converted into people, and prompt translation rejects subject mismatches explicitly. The release version is visible in the interface.
+
+## Core 0.8.5
+Fix chat image routing and progress: explicit /image commands always force generation, negative phrases such as "bila kutengeneza" or "how to create" are excluded from image intent, and image progress status is corrected.
+
+## Core 0.8.6
+GPT-OSS creation head: image prompt preparation runs through the GPT-OSS creation head, and short continuations such as "tengeneza sasa" or "create it now" continue the previous image request.
+
+## Core 0.8.7
+Supervised image creation and visual review: prepared prompts follow strict subject and lettering rules (vehicle branding, cargo, signage) and generated images pass a visual verification step; failed verification returns an explicit error instead of delivering a wrong image.
+
+## Core 0.8.8
+Gemini vision and resilient review: optional Gemini vision participates in image review when configured, and review parsing tolerates different response shapes. Existing verification and error handling remain.
+
+## Core 0.8.9
+Image viewer and original image editing: in-chat image viewer with an explicit Edit action; image-to-image edits preserve identity, pose, lettering and unrelated content, with bounded dimensions (256–1536, multiples of 16) and validated base64 input.
+
+## Core 0.8.10
+Fix attachment layout: composer attachment layout and menu presentation corrected; attachment limits and analysis behavior unchanged.
+
+## Core 0.8.11
+Improve reference image editing and review: edited results are compared against the original image and the requested edit by a vision review step, improving edit accuracy with bounded review.
+
+## Core 0.8.12
+Immediate edit submission and local text rendering: edits submit without extra delay, text-only requests carry an explicit preservation instruction, and local text rendering issues are fixed.
+
+## Core 0.8.13
+Stronger editing engine and bounded fallback: edit stages run under explicit per-stage timeouts with a single bounded fallback; quota and rate-limit errors are not retried.
+
+## Core 0.8.14
+Fix image chat saving: generated and edited images persist correctly into chat history after completion.
+
+## Core 0.8.15
+Direct attachment menu: attachment options open directly from the composer plus button without extra navigation.
+
+## Core 0.8.16
+Precision image edits: the selected region survives mobile resize and unsaved edits are guarded against accidental loss.
+
+## Core 0.8.17
+Fix cached image upload and edit retry: stale attachment reads are guarded, camera MIME names are supported, and edit retry behaves correctly.
+
+## Core 0.8.18
+Resilient Android image import: more tolerant image reading for Android browsers and camera file sources.
+
+## Core 0.8.19
+Quota-free photographic adjustments: explicit photographic adjustment requests are applied locally on the device without consuming AI quota and are labeled as local edits; additional edits in the same request are never discarded.
+
+## Core 0.8.20
+Multi-engine intelligence and optional Gemini review: settings expose OpenRouter intelligent routing and optional Gemini text and review as per-device preferences, showing which providers are configured. Local routing continues to work without external keys.
+
+## Core 0.8.21
+Bounded Deep Research: two-pass research with a deduplicated bounded source list and citation safeguards; research failures return evidence-only answers from supplied sources instead of invented findings.
+
+## Core 0.8.22
+Bounded autonomous agent: WISE Agent produces a plan, performs bounded local arithmetic and executes steps in chat, reporting the actual plan and completion. No background tasks or external actions.
+
+## Core 0.8.23
+Visible Agent composer mode: agent mode is clearly indicated in the composer so drafts are attributable.
+
+## Core 0.8.24
+Developer Workspace V1: authenticated developer endpoint for review, explain, generate and edit actions over bounded code (max 18,000 characters) in selected languages; returns proposals only, with no file system access.
+
+## Core 0.8.25
+Multi-file Project Builder: authenticated multi-file project proposals with validated relative paths and an allowlist of file extensions, bounded per request.
+
+## Core 0.8.26
+Chat-native Live Artifacts: replies can carry HTML artifacts that render in chat — static preview first, scripts only on explicit Run — with contextual revisions; website requests route through the existing website generation path.
+
+## Core 0.8.27
+Opt-in public website hosting: owner-only publish, list and unpublish through a separate public Worker and dedicated hosting KV, requiring free-plan confirmation, a valid HTTPS origin separate from the app, and a reviewed artifact digest before publication. Activation steps in docs/hosting.md; published pages carry a restrictive CSP. KV propagation and the site limit are best-effort.
+
+## Core 0.8.28
+Compact website citations: website answers render citations compactly instead of long inline link dumps.
+
+## Core 0.8.29
+Smart source icons: source favicons load only from valid public https hosts (no local, internal, .onion or non-public domains), with safe fallbacks and length limits.
+
+## Core 0.8.30
+Smart Memory and contextual language: explicit memory commands (Kumbuka kwamba…, /remember, memory status questions) take precedence over image, search and agent routing, with an enable confirmation that warns against saving secrets; system instructions add understanding of informal Kiswahili, slang, typos and mixed-language shorthand.
+
+## Core 0.8.31
+Interactive follow-up choices: when a real decision is needed the model ends replies with 2–5 short distinct options followed by "Chagua moja." or "Choose one.", rendered as clickable choices; replies beginning "Nimechagua:" or "I choose:" continue with the selection. Ordinary lists stay plain text.
+
+## Core 0.8.32
+Visual choice references: choice sets about visual topics offer an optional image-example action that states its exact search-credit cost before running; sensitive options never trigger it.
+
+## Core 0.8.33
+Direct visual explanations: bounded detection of visual curiosity questions (appearance, style, comparisons) routes to the existing public image search directly, with strict exclusions for private, sensitive, creative-generation and technical topics.
+
+## Core 0.8.34
+Public GitHub connected app: /plugin github owner/repo lists a public repository file tree through the public GitHub API with strict path validation and extension filters; no authentication and no private access.
+
+## Core 0.8.35
+Full-screen Plugins directory: searchable full-screen directory of app connectors grouped by category with honest status labels (public access, website only, setup required) and per-app detail views.
+
+## Core 0.8.36
+Trading analysis plugins: trading entries (Binance, DEX Screener, Frankfurter and directory references) use public read-only GET endpoints with SVG snapshot charts; no order, balance, transfer or login endpoints exist.
+
+## Core 0.8.37
+Read-only market chat and Google Drive OAuth: natural-language and /market chat routing for supported public market pairs (automatic crypto symbols restricted to supported quote pairs), plus the opt-in Google Drive metadata-only OAuth connector (PKCE, owner-bound encrypted state, callbacks through the private worker) documented in docs/connectors.md. No file contents are sent to AI.
+
+## Core 0.8.38
+Gmail and Calendar read-only connectors: separate dedicated OAuth clients per connector (duplicate client IDs rejected); Gmail uses the restricted metadata scope and shows up to eight inbox headers without bodies; Calendar shows up to 30 upcoming primary-calendar events in the next 30 days; explicit List requests only and no private data sent to AI. Setup in docs/connectors.md; Google testing-mode tokens can expire after seven days.
+
+## Core 0.8.39
+Show missing OAuth configuration: connector readiness reports the exact missing settings (official origin, free-plan flag, KV binding, client ID and secret, 64-hex encryption key, separate client per connector) without exposing secret values.
+
+## Core 0.8.40
+Improve OAuth exchange recovery: typed connector errors make token exchange failures safe and actionable, with corrected Drive listing behavior.
+
+## Core 0.8.41
+Public policies and OAuth feedback: public information and policy pages (about, privacy, terms) are linked from login, and OAuth errors show clearer feedback without parallel status refresh races.
+
+## Core 0.8.42
+Fix Workers OAuth fetch compatibility: OAuth exchanges use the secure fetch redirect mode required by Cloudflare Workers (fetch_redirect_error compatibility flag).
+
+## Core 0.8.43
+Premium Google Drive metadata browser: richer Drive-style workspace browsing for connected metadata only; no file contents, edits, uploads or deletions.
+
+## Core 0.8.44
+Connected Apps hub and selected GitHub repository: real server-backed plugin status, a Connected Apps hub, and private browsing of one selected repository via a fine-grained read-only token (names and folders only; token-bound marker in KV; no private source contents sent to AI), with setup steps in docs/connectors.md.
+
+## Core 0.8.45
+Scope glass icons to native WISE tools: plugin logos are restored to their original artwork while the glass icon treatment applies only to native WISE tool icons.
+
+## Core 0.8.46
+Water glass outline for original app logos: subtle water-glass frames around plugin logos without replacing original brand artwork.
+
+## Core 0.8.47
+Refined native navigation icons: unified WISE control and navigation icon set across the interface.
+
+## Core 0.8.48
+Subtle 3D interface motion: finite, compositor-friendly 3D card motion limited to visible cards and disabled for prefers-reduced-motion.
+
+## Core 0.8.49
+Light Mode brand frame and Settings polish: the original framed logo is restored in light mode and settings rows (routing, web permission, Gemini) get aligned icons and labels.
+
+## Core 0.8.50
+Unified plugin workspace layout: plugins share a Google Drive-style workspace layout; switching between public and private repository access clears the previous workspace first.
+
+## Core 0.8.51
+YouTube public video search: public video search through the YouTube Data API with a restricted server key (WISE_YOUTUBE_API_KEY), shown as public access when configured; owner setup required, search results only.
+
+## Core 0.8.51.1
+Full-stack project fix: generic web-app requests route to contextual chat instead of unrelated search results, and full-stack choices produce complete project artifacts rendered as cards with source files, ZIP download and safe preview.
+
+## Core 0.8.51.2
+Trading provider update: Binance USD symbol errors fixed with explicit USDT alternatives, independent Kraken same-pair candles as fallback, a verified-source adapter chain with same-pair fallback, accurate setup notes for every listed trading app, real line breaks and precise input errors in market snapshots, and a consent-based public research route for external trading platforms.
+
+## Core 0.8.51.3
+Gold analysis: gated XAUUSD intraday gold analysis with explicit source and ATR, documented UTC intraday output separate from exchange timezones, exposed in the trading directory and natural-language routing.
+
+## Core 0.8.65
+Unified release reconcile: the version history was reconciled to the unified release line, which is why the sequence moves from 0.8.51.3 to 0.8.65. This release lands the cinematic tool showcase system (16 tools with local interactive demonstrations and 48 scenes), the in-app website preview workspace, the external connector registry (Dropbox metadata OAuth setup in docs/external-oauth-setup.md), GitHub App OAuth setup (docs/github-app-setup.md), integration and plugin health checks, cinematic media documentation (docs/cinematic-media.md), and the offline release smoke suite (tests/release-smoke.cjs).
+
+## Core 0.8.66
+Unified release with browser-tested preview lifecycle: prevents parallel inline website scripts and stops hidden previews; adds reproducible offline Chromium tests for the website preview lifecycle (tests/preview-browser.py) and persists the offline regression smoke checks.
+
+## Core 0.8.67
+Autonomous cinematic action and workspace handoff: autonomous typed-cursor choreography replaces looping posters, compact cinematic camera layers add type styling and zoom handoff, and the connected-app network graph animates after typing completes.
+
+## Core 0.8.68
+Spatial CSS 3D cinematic engine: flat cinematic panels replaced by a persistent spatial camera rig — shared perspective camera, extruded device and independently positioned CSS 3D planes — with per-tool camera paths, depth-separated imagery, kinetic titles, synchronized progress transitions, compact mobile layouts, and a cut that connects to the existing tool interfaces.
+
+## Core 0.8.69
+Reliable tool handoff: prevents stalled cinematic handoffs and preserves research drafts across tool launches; permanent regression checks cover both.
+
+## Core 0.8.70
+Context and memory continuity: continuation stays anchored to the current chat, bounded history expands (recent messages in chronological order, history capped at 16,000 characters), artifact parsing is not repeated, and bare continuation requests skip unnecessary memory database reads; regression tests included.
+
+## Core 0.8.71
+Hosting readiness diagnostics: hosting activation reports the exact missing settings (public origin, free-plan confirmation, KV binding) without exposing secrets or bypassing permission checks, with actionable errors in the existing interface and fail-closed tests. Also configures the isolated WISE Hosting KV namespace and the deployable public wise-sites Worker (wrangler.hosting.jsonc) separate from connector storage.
+
+## Core 0.8.72
+Cinematic website workspace: cinematic website requests must ask for genuine CSS 3D camera scenes, and generated websites open in an isolated artifact workspace with preview, code, edit and publish actions; dedicated workspace styling and regression checks cover cinematic intent and sandbox handoff.
+
+## Core 0.8.73
+Power engines with a free default: explicit /gpt and /claude chat commands work immediately at zero cost. /gpt runs on GPT-OSS 120B and /claude runs on Qwen 3.8 through the existing Cloudflare free tier with the same bounded chat history as ordinary replies; the answering model is labeled honestly (GPT-OSS 120B · Free or Qwen 3.8 · Free). The owner may optionally upgrade the same commands to real paid engines — OpenAI GPT-6.3 Astra (default model ID gpt-6.3-astra) and Anthropic Claude Fable 5.2 (default claude-fable-5-2) — by storing OPENAI_API_KEY or ANTHROPIC_API_KEY as Worker secrets and confirming paid usage with WISE_OPENAI_PAID_CONFIRMED=true or WISE_ANTHROPIC_PAID_CONFIRMED=true after reviewing current per-token pricing; optional WISE_OPENAI_MODEL and WISE_ANTHROPIC_MODEL text variables override the default model IDs. Paid use additionally requires a per-device toggle or "Send this question once" in the Intelligent routing dialog; free use needs no extra consent. The current question plus this chat's bounded recent text (the existing 16,000-character history) is sent to the chosen engine; saved memory, attachments and search context are not included, and no automatic paid routing exists — every power request must be an explicit command. Paid requests make one attempt with explicit key, rate-limit, model and availability errors and no silent fallback between paid providers; quota errors return the existing AI daily-limit message. Provider model IDs and pricing change independently; verify them in the OpenAI and Anthropic dashboards before enabling. Cloudflare free-plan inference, search, voice, image, hosting and connector behavior is unchanged. No live paid inference test was run in this release.
