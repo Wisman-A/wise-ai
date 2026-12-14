@@ -34,7 +34,7 @@ check('power engine free default',()=>assert(w.includes('runPowerFree')&&w.inclu
 check('power free skips paid consent',()=>assert(a.includes('if(powerPaid&&!powerAllowed(powerWhich)&&!routerOnce)')));
 check('sidebar concept tools open showcase',()=>assert(a.includes("openTool(n)},i));")&&!a.includes("status(n+' · Not connected yet')")));
 check('oauth status explains setup',()=>assert(a.includes('Not connected · Owner OAuth setup required')));
-check('tool audit documented',()=>assert(read('docs/tool-audit.md').includes('50 entries')&&read('docs/tool-audit.md').includes('Concept only')));
+check('tool audit documented',()=>assert(read('docs/tool-audit.md').includes('50 entries')&&read('docs/tool-audit.md').includes('All 16 cards are functional')));
 check('qwen main routing',()=>{const se=new Function(cut(w,'function selectEngine(','function usableText')+';return selectEngine')();assert.equal(se('mambo',[],false,false,false),'gemma');assert.equal(se('voice',[],true,false,false),'gemma');assert.equal(se('nini kinaendelea hapa bila historia',[],false,false,false),'qwen')});
 check('capabilities not sandbox',()=>assert(w.includes('not a bare chat sandbox')&&w.includes('never describe the app as a conversation sandbox')&&w.includes('name that setup step instead of denying')));
 check('github push configured path',()=>assert(w.includes('/api/ai/github-write')&&w.includes('WISE_GITHUB_WRITE_CONFIRMED')&&w.includes('WISE_GITHUB_REPOSITORY')&&a.includes("aiAPI('github-write'")&&a.includes('wiseConfirm(\'Push')));
@@ -65,6 +65,16 @@ check('github push secret hardening',()=>assert(w.includes('AKIA[0-9A-Z]{16}')&&
 check('account errors redacted',()=>assert(w.includes("join('[redacted]')")));
 check('data security documented',()=>assert(read('docs/data-security.md').includes('Data inventory')&&read('docs/data-security.md').includes('never included')&&read('docs/data-security.md').includes('Owner responsibilities')));
 check('browser controls verified',()=>assert(read('web/_headers').includes('frame-ancestors')&&read('web/_headers').includes('connect-src')&&w.includes('HttpOnly; SameSite=Strict')&&w.includes('X-Wise-Session')));
+check('all more modules have openers',()=>assert(['openVideos','openScheduled','openGameStudio','openCyberLab','openWISEConnect','openSocial','openAcademy'].every(f=>a.includes('function '+f))&&a.includes("if(n==='Videos'){openVideos();return}")&&a.includes("if(n==='WISE Academy'){openAcademy();return}")));
+check('no concept cards left',()=>assert(!a.includes("'Not connected yet'")&&!a.includes("'Background tasks not connected'")));
+check('video recorder built',()=>assert(a.includes('MediaRecorder')&&a.includes('captureStream')&&h.includes('id="videoStudioDialog"')));
+check('scheduled cron route',()=>assert(w.includes('async scheduled(event,env,ctx)')&&read('wrangler.jsonc').includes('"crons"')&&w.includes("pathname==='/api/ai/scheduled'")&&a.includes("aiAPI('scheduled'")));
+check('webhook inbox built',()=>assert(w.includes('startsWith(\'/api/connect/hook\')')&&w.includes('function hookInbox')&&a.includes("aiAPI('connect-hooks'")&&h.includes('id="connectDialog"')));
+check('cyber lab local only',()=>assert(a.includes('CYBER_PATTERNS')&&a.includes('cyberScore')&&h.includes('id="cyberDialog"')));
+check('game templates and sandbox',()=>assert(a.includes('GAME_TEMPLATES')&&a.includes('gameSrcDoc')&&h.includes('sandbox="allow-scripts"')));
+check('academy lessons present',()=>assert(a.includes('ACADEMY_LESSONS')&&a.includes('wise-academy')&&h.includes('id="academyDialog"')));
+check('social planner local',()=>assert(a.includes('wise-social-drafts')&&a.includes('SOC_LIMITS')&&h.includes('id="socialDialog"')));
+check('audit all 16 functional',()=>assert(read('docs/tool-audit.md').includes('All 16 cards are functional')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};

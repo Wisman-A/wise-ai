@@ -9,21 +9,21 @@ Offline audit of every tool surface: the More grid, the sidebar modules, the Con
 | WISE Agent | Functional | Composer agent mode, bounded plan + in-chat execution, /agent and /agent-web | No background tasks |
 | Projects | Functional | Project folders, chat organization, rename/move/archive/export | Local + owner cloud only |
 | Images | Functional | FLUX.1 studio, /image, visual review, image-to-image edit, download | No native layered editing |
-| Videos | Concept only | Cinematic showcase with "Concept only · not connected" label | Video generation is not connected |
-| Scheduled | Concept only | Showcase explains recurring workflows | Background scheduling is not connected |
+| Videos | Functional | Frame generation via WISE Images → canvas ken-burns + crossfade → MediaRecorder WebM, preview and download | Browser must support MediaRecorder; silent video |
+| Scheduled | Functional | Hourly/daily prompt jobs on the Worker cron (wrangler crons 17 * * * *), latest result kept in KV, create/list/delete in-app | One Worker isolate; results are plain text, no attachments |
 | Developer Workspace | Functional | /api/ai/developer: review, explain, generate, edit bounded code (18k chars); Push to GitHub when the owner configures WISE_GITHUB_WRITE_TOKEN + WISE_GITHUB_REPOSITORY + WISE_GITHUB_WRITE_CONFIRMED=true (confirm-gated single-file commits) | Proposals only locally; push is hidden until configured |
 | Project Builder | Functional | /api/ai/project-builder: multi-file starters, source view, ZIP export, safe preview | Backend execution not connected |
 | WISE Hosting | Functional | Publish/list/unpublish via isolated wise-sites Worker; readiness diagnostics report exact missing settings | Needs WISE_HOSTING_ORIGIN, WISE_HOSTING_KV, free confirmation |
 | Connected Apps | Functional | Directory of 50 entries, honest per-app status, public search, OAuth flows, health checks | See section C |
 | Deep Research | Functional | /research two-pass bounded citations, evidence-only fallback | Up to search credits |
-| Game Studio | Concept only | Showcase | Game-engine integration not connected |
-| Cyber Lab | Concept only | Showcase | Not connected; authorized testing only when built |
-| WISE Connect | Concept only | Showcase | Separate tool not connected; use Connected Apps |
-| Social Manager | Concept only | Showcase | Social publishing not connected |
-| WISE Academy | Concept only | Showcase | Lessons/progress not connected |
+| Game Studio | Functional | Built-in Snake/Breakout/Memory play instantly; AI custom games via developer generator; sandboxed iframe (allow-scripts, CSP, no network); HTML download | Single-file HTML5 games only |
+| Cyber Lab | Functional | Password strength scoring and code/config secret scan, 100% on-device (no network calls at all) | Static local checks, not a live penetration tester |
+| WISE Connect | Functional | Token-gated webhook inbox: create endpoint, JSON/form/text posts, owner view of last 20, delete, 30-day TTL, 500 entries/hook, 120 req/h rate limit | Inbound only; no outbound automation |
+| Social Manager | Functional | Draft planner: platform limits (X/Instagram/LinkedIn/Facebook), caption templates, localStorage, export .txt | No auto-posting — social APIs not connected, by design |
+| WISE Academy | Functional | Six lessons with quizzes, best-score progress in localStorage, practice prompts that open in chat | Curated content, not a live tutor |
 | Customize | Functional | Settings: themes, voice, routing, memory, policies | — |
 
-Fix in 0.8.74: the sidebar now opens the same honest showcase for the six concept modules instead of a bare "Not connected yet" toast.
+History: 0.8.74 made the concept modules open honest showcases; 0.8.80 built all seven into working features (table above). All 16 cards are functional. Honest limits remain in the last column.
 
 ## B. Chat commands — all verified present in code
 
