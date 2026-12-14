@@ -14,14 +14,14 @@ Hati hii ndiyo mwelekeo wa kazi zote zinazofuata. Kila release hukaguliwa dhidi 
 |---|---|---|---|
 | 2 | Architecture (Worker, web/, Supabase, KV, hosting worker tofauti) | **COMPLETE** | `worker.js`, `web/`, wise-sites tofauti; durable queue = KV cron jobs (0.8.80) |
 | 3 | Chat core: history, memory, attachments, search, research, attribution, bounded context | **COMPLETE** | history bounded ≤16000, smart memory (list/edit/delete), research+citations, follow-ups |
-| 3 | Streaming + stop generation | **NOT IMPLEMENTED** | hakuna SSE/token streaming (`getReader`/`EventSource` = 0); AbortController + Regenerate/Retry ipo |
-| 3 | History search (ndani ya chats) | **NOT IMPLEMENTED** | hakuna |
-| 3 | Export PDF/DOCX/Markdown | **PARTIALLY WORKING** | JSON export + cloud backup zipipo; PDF/DOCX/MD hazipo (attachment type detection si export) |
+| 3 | Streaming + stop generation | **COMPLETE (offline)** | 0.8.82: SSE `text/event-stream` kwenye `/api/ai/chat` (stream:true), `pumpAIStream` + think-filter, live message + Stop halisi (AbortController), fallback reset; **NEEDS LIVE TEST** kwa model halisi |
+| 3 | History search (ndani ya chats) | **COMPLETE** | 0.8.82: sidebar search hupitia content ya wise_messages (ilike, user-scoped, debounced) pamoja na vichwa |
+| 3 | Export PDF/DOCX/Markdown | **PARTIALLY WORKING** | 0.8.82: JSON + **Markdown** + **PDF** (print window) zipo; DOCX bado (T3 imekamilika kwa MD/PDF) |
 | 3 | Share links (public/private + expiry) | **NOT IMPLEMENTED** | hakuna |
-| 3 | Upload limits / retention / quotas | **PARTIALLY WORKING** | media-type limits; retention documented kwenye data-security; storage quota haijatekelezwa |
+| 3 | Upload limits / retention / quotas | **PARTIALLY WORKING** | 0.8.82: client 6.2 MB guard + server 6.2 MB cap, attachment moja kwa wakati, per-request processing (hakuna server copy), image cache inaondolewa kwenye logout; storage quota bado |
 | 4 | Auto routing, fallback chains, labels, free defaults, paid consent, timeouts | **COMPLETE** | chains {code,chat,fast}, qwen main, llama fallback, gemma greeting/voice, `WISE_*_PAID_CONFIRMED` gates, 60s timeout, single attempt |
-| 4 | User model selector + comparison | **PARTIALLY WORKING** | power-engine toggles tu; hakuna selector ya kila chat wala comparison mode |
-| 4 | Provider health / circuit breakers | **NOT IMPLEMENTED** | hakuna |
+| 4 | User model selector + comparison | **PARTIALLY WORKING** | 0.8.82: model preference (Auto/Qwen/GPT-OSS/Fast/Gemma) kwenye Settings + override ya main route; comparison mode bado |
+| 4 | Provider health / circuit breakers | **PARTIALLY WORKING** | 0.8.82: per-engine attempt ledger KV (`eng:*`) + `/api/ai/engine-health` (owner); circuit breaker bado |
 | 4 | Usage/token tracking + owner cost view | **PARTIALLY WORKING** | rate classes + quota mentions; hakuna per-user token ledger wala owner cost report |
 | 5 | Bounded in-chat agent planning/execution + approval gates | **PARTIALLY WORKING** | plans/proposal flow; approval gates: hosting publish ✓, github push ✓, project apply ✓ |
 | 5 | Durable task state | **PARTIALLY WORKING** | scheduled jobs KV (0.8.80); hakuna pause/resume/cancel UI |
@@ -57,12 +57,12 @@ Kila kazi = issue moja. Status = §19 labels. Acceptance criteria (AC) fupi.
 ### Phase 2 — Core AI reliability (ANZA HAPA)
 | ID | Kazi | Sev | AC (test evidence) |
 |---|---|---|---|
-| T1 | **Token streaming (SSE) + stop halisi** — `worker.js` aiRoute → `text/event-stream`; client reader; AbortController husimamisha katikati bila kupoteza history | HIGH | Maneno yanatoka taratibu; Stop → streaming inaacha; retry inafanya kazi; smoke + browser test |
-| T2 | **History search** — tafuta ndani ya chats (client index au Supabase `ilike`); rukia kwenye hit | MED | Query ya maneno → orodha ya chats + nafasi; kupata ujumbe |
-| T3 | **Export: Markdown + PDF** (JSON ibaki) — `downloadJSON` pamoja na MD (bloat-free) na PDF (print stylesheet au minimal generator) | MED | Faili 3 aina zinatoka; MD ina historia safi |
-| T4 | **Model selector + comparison** — chagua engine kwa chat; mode ya kulinganisha majibu mawili (bila gharama kwa mtumiaji) | MED | Selector inaonekana; majibu 2 yanatoka; labels sahihi |
-| T5 | **Provider health + usage ledger** — kila route ina `last_ok/last_err` (KV), owner dashboard ndogo ya idadi/latency (bila secrets/gharama) | MED | Health endpoint ya owner; ledger ya token/requests; smoke |
-| T6 | **Attachment limits + retention enforcement** — max size/count, umri wa faili, deletion policy halisi | MED | Faili kubwa inakataliwa; retention documented + implemented |
+| T1 | ~~Token streaming (SSE) + stop halisi~~ **DONE 0.8.82** — `worker.js` aiRoute → `text/event-stream`; client reader; AbortController husimamisha katikati bila kupoteza history | HIGH | Maneno yanatoka taratibu; Stop → streaming inaacha; retry inafanya kazi; smoke + browser test |
+| T2 | ~~History search~~ **DONE 0.8.82** — tafuta ndani ya chats (client index au Supabase `ilike`); rukia kwenye hit | MED | Query ya maneno → orodha ya chats + nafasi; kupata ujumbe |
+| T3 | ~~Export: Markdown + PDF~~ **DONE 0.8.82** (DOCX = ziada) — `downloadJSON` pamoja na MD (bloat-free) na PDF (print stylesheet au minimal generator) | MED | Faili 3 aina zinatoka; MD ina historia safi |
+| T4 | **Model selector + comparison** — selector **DONE 0.8.82**; comparison mode = bado — chagua engine kwa chat; mode ya kulinganisha majibu mawili (bila gharama kwa mtumiaji) | MED | Selector inaonekana; majibu 2 yanatoka; labels sahihi |
+| T5 | **Provider health + usage ledger** — health **DONE 0.8.82**; usage/token ledger = bado — kila route ina `last_ok/last_err` (KV), owner dashboard ndogo ya idadi/latency (bila secrets/gharama) | MED | Health endpoint ya owner; ledger ya token/requests; smoke |
+| T6 | ~~Attachment limits + retention enforcement~~ **DONE 0.8.82** (quota ya storage bado) — max size/count, umri wa faili, deletion policy halisi | MED | Faili kubwa inakataliwa; retention documented + implemented |
 
 ### Phase 3 — Integrations (live)
 | ID | Kazi | Sev | AC |

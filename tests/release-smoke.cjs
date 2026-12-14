@@ -120,4 +120,26 @@ check('audit rows for firebase + trello',()=>{const d=read('docs/tool-audit.md')
 check('readme has 0.8.81 entry',()=>read('README.md').includes('## Core 0.8.81'));
 check('chat export + backup present (verified, not rebuilt)',()=>a.includes("downloadJSON('wise-'")&&a.includes('wise-cloud-backup.json'));
 check('memory edit + delete present (verified, not rebuilt)',()=>a.includes('function memoryRender')&&a.includes('function editMemory')&&a.includes('function deleteMemory'));
+check('bump: 0.8.82 in app shell', () => a.includes("const APP_VERSION='0.8.82';") && v.includes('0.8.82') && s.includes('wise-core-v0.8.82') && s.includes('const VERSION = \"0.8.82\"'));
+check('worker SSE chat streaming wired', () => {
+  const w = read('worker.js');
+  return ['pumpAIStream', "text/event-stream", 'stream:true', 'TransformStream', 'wantsStream', 'streamDelta.reset'].every(x => w.includes(x));
+});
+check('runRoutedAI streams with onDelta + fallback reset', () => {
+  const w = read('worker.js');
+  return w.includes('async function runRoutedAI(ai,preferred,messages,maxTokens,onDelta)') && w.includes('if(onDelta.reset)onDelta.reset()') && w.includes('wantsStream?streamDelta:undefined');
+});
+check('engine health ledger + owner endpoint', () => {
+  const w = read('worker.js');
+  return w.includes('async function noteEngine') && w.includes("prefix:'eng:'") && w.includes("/api/ai/engine-health") && w.includes('HEALTH_ENV=env');
+});
+check('client streams chat and renders live message', () => {
+  return a.includes('stream:true') && a.includes('getReader()') && a.includes("id:'__stream__'") && a.includes('ev.delta');
+});
+check('client stop aborts generation', () => a.includes('Generation stopped') && a.includes('streamCancel') && a.includes("c.abort()"));
+check('history search queries message content', () => a.includes('content=ilike.*') && a.includes('searchContentIds.has(x.id)'));
+check('export menu has Markdown and PDF', () => a.includes("add('Export Markdown'") && a.includes("add('Export PDF'") && a.includes(".md';"));
+check('model preference cycles and is sent', () => a.includes('wise-model-pref') && a.includes('modelPref===\'auto\'?undefined:modelPref') && h.includes('id="modelPref"'));
+check('attachment 6.2MB guard', () => a.includes('selected.file.size>6200000'));
+check('readme + blueprint + data-security updated for 0.8.82', () => read('README.md').includes('## Core 0.8.82') && read('docs/blueprint-status.md').includes('DONE 0.8.82') && read('docs/data-security.md').includes('Streaming, engine health and attachments (0.8.82)'));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
