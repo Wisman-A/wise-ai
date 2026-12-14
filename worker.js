@@ -1345,10 +1345,16 @@ async function figmaPlugin(env,q){
 }
 async function readAccountPlugin(app,q,env){
  if(!accountReady(env,app))throw Error(accountSetupError(app));
- if(app==='supabase')return supabasePlugin(env,q);
- if(app==='notion')return notionPlugin(env,q);
- if(app==='slack')return slackPlugin(env,q);
- return figmaPlugin(env,q);
+ try{
+  if(app==='supabase')return await supabasePlugin(env,q);
+  if(app==='notion')return await notionPlugin(env,q);
+  if(app==='slack')return await slackPlugin(env,q);
+  return await figmaPlugin(env,q);
+ }catch(e){
+  let msg=String(e?.message||'Account plugin failed.');
+  for(const k of ACCOUNT_APPS[app].env){const v=typeof env[k]==='string'?env[k].trim():'';if(v&&v.length>8)msg=msg.split(v).join('[redacted]')}
+  throw Error(msg);
+ }
 }
 async function readPublicPlugin(data,env){
  if(MARKET_APPS.includes(data?.app))return readMarketPlugin(data,env);
@@ -1368,12 +1374,22 @@ async function readPublicPlugin(data,env){
  if(app==='pypi'&&body.info&&typeof body.info.name==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(body.info.name))items=[{title:clean(body.info.name),description:clean('Version '+body.info.version+' · '+(body.info.summary||'')),url:'https://pypi.org/project/'+encodeURIComponent(body.info.name)+'/'}];
  return {items};
 }
+const RATE_MAP=new Map();
+function rateLimit(key,limit,windowMs){
+ const now=Date.now();let entry=RATE_MAP.get(key);
+ if(!entry||now-entry.start>=windowMs){entry={start:now,count:0};RATE_MAP.set(key,entry)}
+ entry.count++;
+ if(RATE_MAP.size>600)for(const [k,v] of RATE_MAP)if(now-v.start>=windowMs)RATE_MAP.delete(k);
+ return entry.count>limit?Math.max(1,Math.ceil((entry.start+windowMs-now)/1000)):0;
+}
 async function aiRoute(req,env,url){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-Wise-Session')!=='1')return response({error:'Forbidden'},403);
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^ ]+)$/)?.[1];if(!token)return response({error:'Sign in required'},401);
  const headers={apikey:KEY,Authorization:'Bearer '+token};
  try{
  const u=await fetch(BASE+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});if(!u.ok)return response({error:'Sign in required'},401);const user=await u.json();if(!user.id||!await owner({user,access_token:token}))return response({error:'Owner access required'},403);
+ const rateClass=url.pathname==='/api/ai/github-write'?['github-write',10]:url.pathname==='/api/ai/developer'?['developer',20]:url.pathname==='/api/ai/project-builder'?['builder',10]:url.pathname==='/api/ai/plugin-public'?['plugin',30]:null;
+ if(rateClass){const wait=rateLimit('ai:'+user.id+':'+rateClass[0],rateClass[1],60000);if(wait)return response({error:'Too many requests. Try again in about '+wait+' seconds.'},429)}
  if(url.pathname.startsWith('/api/ai/hosting-'))return hostingAction(req,env,url,user,headers).catch(()=>response({error:'Hosting storage temporarily unavailable. Check configuration and try again.'},503));
  if(url.pathname.startsWith('/api/ai/connector-'))return connectorAction(req,env,url,user).catch(e=>response({error:e instanceof GoogleConnectorError?e.message:'Connector unavailable. Check configuration or reconnect.'},503));
  if(url.pathname==='/api/ai/plugins-status')return response(await pluginConnectionStates(env,user,url.origin));
@@ -1430,8 +1446,9 @@ async function aiRoute(req,env,url){
   let data;try{data=JSON.parse(raw)}catch{return response({error:'Invalid request'},400)}
   const path=String(data?.path||''),content=String(data?.content??''),message=String(data?.message||'');
   if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]*){0,4}$/.test(path))return response({error:'Use a simple file path such as app.js or src/app.js.'},400);
+  if(/(^|\/)\.env|^\.git\/|^\.ssh\/|credentials|\.pem$|\.key$|\.p12$|\.pfx$|id_rsa|\.netrc$/i.test(path))return response({error:'Refusing to push a credential-looking path (.env, key files, .git, credentials).'},400);
   if(!content||content.length>100000)return response({error:'Enter 1-100,000 characters of file content.'},400);
-  if(/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(content)||/\bsk-[A-Za-z0-9]{20,}\b/.test(content))return response({error:'Refusing to push content that looks like a secret key. Remove secrets first.'},400);
+  if(/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(content)||/\bsk-[A-Za-z0-9]{20,}\b/.test(content)||/\bAKIA[0-9A-Z]{16}\b/.test(content)||/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b/.test(content)||/\bgithub_pat_[A-Za-z0-9_]{22,}\b/.test(content)||/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/.test(content)||/\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/.test(content))return response({error:'Refusing to push content that looks like a secret key or token. Remove secrets first.'},400);
   const api='https://api.github.com/repos/'+repo.split('/').map(encodeURIComponent).join('/')+'/contents/'+path.split('/').map(encodeURIComponent).join('/');
   const headers={Authorization:'Bearer '+env.WISE_GITHUB_WRITE_TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-27','User-Agent':'WISE-AI-Push/1.0','Content-Type':'application/json'};
   let sha='';const current=await fetch(api,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -1595,7 +1612,7 @@ const action=url.pathname.split('/').pop();if(!['login','refresh','logout'].incl
 try{
 if(action==='logout'){const token=req.headers.get('Authorization')?.replace(/^Bearer /,'');if(token)await revoke(token);else{const rt=refreshCookie(req);if(rt){const r=await auth('refresh_token',{refresh_token:rt});if(r.ok)await revoke((await r.json()).access_token)}}return response({ok:true},200,'')}
 let r;
-if(action==='login'){if(!(req.headers.get('Content-Type')||'').startsWith('application/json'))return response({error:'Invalid request'},400);if(Number(req.headers.get('Content-Length')||0)>16384)return response({error:'Invalid request'},413);const raw=await req.text();if(raw.length>16384)return response({error:'Invalid request'},413);const {email,password}=JSON.parse(raw);if(typeof email!=='string'||typeof password!=='string'||!email||!password)return response({error:'Invalid credentials'},400);r=await auth('password',{email,password})}
+if(action==='login'){const loginWait=rateLimit('login:'+(req.headers.get('CF-Connecting-IP')||'unknown'),8,300000);if(loginWait)return response({error:'Too many sign-in attempts. Try again in about '+loginWait+' seconds.'},429);if(!(req.headers.get('Content-Type')||'').startsWith('application/json'))return response({error:'Invalid request'},400);if(Number(req.headers.get('Content-Length')||0)>16384)return response({error:'Invalid request'},413);const raw=await req.text();if(raw.length>16384)return response({error:'Invalid request'},413);const {email,password}=JSON.parse(raw);if(typeof email!=='string'||typeof password!=='string'||!email||!password)return response({error:'Invalid credentials'},400);r=await auth('password',{email,password})}
 else{const rt=refreshCookie(req);if(!rt)return response({error:'Sign in required'},401);r=await auth('refresh_token',{refresh_token:rt})}
 if(!r.ok){let err={};try{err=await r.json()}catch{}const invalid=['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','invalid_grant','user_not_found','user_banned'].includes(err.error_code||err.code||err.error);if(action==='refresh'&&(invalid||r.status===401))return response({error:'Session expired or revoked'},401,'');if(action==='login'&&[400,401,403,422].includes(r.status))return response({error:'Sign-in failed'},401);return response({error:'Authentication temporarily unavailable'},r.status===429?429:503)}
 const data=await r.json();if(!data.access_token||!data.refresh_token||!data.user?.id)return response({error:'Authentication temporarily unavailable'},503);
