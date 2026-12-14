@@ -51,6 +51,15 @@ check('internal engines answer first',()=>{const i=w.indexOf('async function run
 check('faster external timeouts',()=>assert(!w.includes('timeout(25000)')&&w.includes('reviewing?10000:15000')&&w.includes('timeout(6000)')&&w.includes('timeout(10000)')));
 check('connect intent opens apps screen',()=>assert(a.includes('connectIntent')&&a.includes('openConnectedApps()')&&a.includes('nihusishe')));
 check('free path hides pricing',()=>assert(read('README.md').includes('no pricing or paid-engine UI anywhere')&&a.includes('powerPaid&&!powerAllowed')));
+check('account plugin registry',()=>{const i=w.indexOf('const ACCOUNT_APPS='),seg=w.slice(i,w.indexOf('function accountReady'));assert(['supabase','notion','slack','figma'].every(x=>seg.includes(x+':'))&&seg.includes('WISE_SUPABASE_URL')&&seg.includes('WISE_NOTION_TOKEN')&&seg.includes('WISE_SLACK_BOT_TOKEN')&&seg.includes('WISE_FIGMA_TOKEN'))});
+check('account dispatch and gate',()=>assert(w.includes('readAccountPlugin(app,q,env)')&&w.includes('if(!accountReady(env,app))throw Error(accountSetupError(app))')));
+check('supabase service role write gate',()=>assert(w.includes("role!=='service_role'")&&/insert\s+into\s+/.test(w)));
+check('account status in plugins-status',()=>assert(w.includes("for(const app of Object.keys(ACCOUNT_APPS)){const ready=accountReady(env,app);states[app]={ready,connected:ready}}")));
+check('account errors pass through',()=>assert(w.includes('const account=Object.hasOwn(ACCOUNT_APPS,data?.app)')));
+check('client account statuses',()=>assert(a.includes('Connected · Owner key active')&&a.includes('ACCOUNT_PLUGIN_IDS')&&a.includes('ACCOUNT_PLUGIN_SETUP')&&a.includes("accountApp?'Run':'Search'")));
+check('client account run path',()=>assert(a.includes('!pluginSelected[5]&&!accountApp')&&a.includes('data.note')&&a.includes('data.statusText')));
+check('capabilities names configured plugins',()=>assert(w.includes('Supabase, Notion, Slack and Figma connect through /plugin only when the owner has set their Worker secrets')&&w.includes('unconfigured app such as Canva')));
+check('tool audit counts updated',()=>assert(read('docs/tool-audit.md').includes('Owner key required (9)')&&read('docs/tool-audit.md').includes('Link-only, not integrated (19)')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
