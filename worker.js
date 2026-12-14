@@ -54,7 +54,7 @@ async function runOpenRouter(env,query){
  for(const model of models){
   const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{
    method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'WISE AI'},
-   body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:query}],max_tokens:1800,temperature:.3,stream:false,provider:{data_collection:'deny'}}),signal:AbortSignal.timeout(25000)
+   body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:query}],max_tokens:1800,temperature:.3,stream:false,provider:{data_collection:'deny'}}),signal:AbortSignal.timeout(15000)
   });
   if(!r.ok){lastError=Error(r.status===429?'OpenRouter rate limit reached':r.status===401||r.status===403?'OpenRouter key or provider access unavailable':'OpenRouter free model unavailable ('+r.status+')');if(r.status===401||r.status===403||r.status===429)throw lastError;continue}
   const data=await r.json();
@@ -96,7 +96,7 @@ async function runPowerFree(env,which,messages,maxTokens){
 }
 function powerTrimHistory(history){let budget=8000;const out=[];for(let i=history.length-1;i>=0&&out.length<12;i--){const content=String(history[i]?.content||'');if(!content)continue;if(content.length>budget)break;out.unshift({role:history[i].role,content});budget-=content.length}return out.length>=2?out:history.slice(-2)}
 function powerSearchIntent(q){const t=String(q||'').trim();if(t.length<6||t.length>400)return false;return /^(?:tafuta|nitafutie|find|search|look up|habari|news|headlines|latest|mpya|sasa|leo|today|price|bei ya|what is the (?:latest|current|price)|nani ni|who is|update)/i.test(t)||/\b(?:habari|news|headlines|latest|current price|price today)\b/i.test(t)}
-async function powerWebContext(env,query){if(env.WISE_SEARCH_FREE_CONFIRMED!=='true'||!env.TAVILY_API_KEY||!powerSearchIntent(query))return '';const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:String(query).slice(0,400),search_depth:'basic',auto_parameters:false,max_results:4,topic:/\b(habari|news|headlines)\b/i.test(query)?'news':'general',include_published_date:true,include_answer:false,include_raw_content:false,safe_search:true}),signal:AbortSignal.timeout(8000)});if(!r.ok)return '';const data=await r.json();const items=Array.isArray(data.results)?data.results.slice(0,4):[];if(!items.length)return '';return JSON.stringify(items.map((x,i)=>({id:i+1,title:String(x.title||'').slice(0,200),date:String(x.published_date||x.publish_date||''),excerpt:String(x.content||'').slice(0,600)})))}
+async function powerWebContext(env,query){if(env.WISE_SEARCH_FREE_CONFIRMED!=='true'||!env.TAVILY_API_KEY||!powerSearchIntent(query))return '';const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:String(query).slice(0,400),search_depth:'basic',auto_parameters:false,max_results:4,topic:/\b(habari|news|headlines)\b/i.test(query)?'news':'general',include_published_date:true,include_answer:false,include_raw_content:false,safe_search:true}),signal:AbortSignal.timeout(6000)});if(!r.ok)return '';const data=await r.json();const items=Array.isArray(data.results)?data.results.slice(0,4):[];if(!items.length)return '';return JSON.stringify(items.map((x,i)=>({id:i+1,title:String(x.title||'').slice(0,200),date:String(x.published_date||x.publish_date||''),excerpt:String(x.content||'').slice(0,600)})))}
 
 function allowExternalAuto(query,history,allowed,mode,voice,search,retry){
  if(!allowed||mode!=='home'||voice||search||retry||history.length!==1)return false;
@@ -116,7 +116,7 @@ async function geminiPublicText(env,query,draft=null){
  const preferredGemini=String(env.WISE_GEMINI_MODEL||'').trim();const geminiModels=[preferredGemini&&/^[a-z0-9.-]{1,64}$/i.test(preferredGemini)?preferredGemini:'gemini-3.8-flash','gemini-3.1-flash-lite'];
  let r=null;
  for(const gm of geminiModels){
-  r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+gm+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:1800,temperature:.2}}),signal:AbortSignal.timeout(reviewing?15000:22000)});
+  r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+gm+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:1800,temperature:.2}}),signal:AbortSignal.timeout(reviewing?10000:15000)});
   if(r.ok)break;if(r.status===429)throw Error('Gemini quota reached');r=null;
  }
  if(!r)throw Error('Gemini unavailable');
@@ -126,33 +126,32 @@ async function geminiPublicText(env,query,draft=null){
  return answer;
 }
 async function runIntelligentAI(env,preferred,messages,maxTokens,external,query,geminiConsent=false){
- // External routes receive only the current eligible public question, never private history or memory.
+ // Speed first: the internal Workers AI engines answer immediately with full conversation context.
+ // External routes receive only the current eligible public question, never private history or memory,
+ // and run only as a rescue when every internal engine fails.
  const canOpen=external===true&&!!env.OPENROUTER_API_KEY,canGemini=geminiConsent===true&&geminiTextAvailable(env);
- let openAttempted=false,geminiAttempted=false;
- if(canOpen){
-  openAttempted=true;
-  try{
-   const routed=await runOpenRouter(env,query);
-   if(canGemini&&publicReviewNeeded(query)){
-    const draft=usableText(routed.result);
-    if(draft.length<=7000){
-     try{
-      const review=await geminiPublicText(env,query,draft);
-      if(/^PASS[.!]?$/i.test(review))return {...routed,model:routed.model+' · Gemini reviewed'};
-      const revised=review.match(/^REVISED\s*\n(\[lang:[a-z]{2,3}(?:-[a-z]{2,8})?\]\s*\n[\s\S]+)$/i)?.[1];
-      if(revised&&revised.replace(/^\[lang:[^\]]+\]\s*/i,'').trim())return {result:{response:revised},model:'Gemini 3.1 Flash-Lite · Revised OpenRouter draft'};
-     }catch{/* Return the original answer without claiming review. */}
-    }
-   }
-   return routed;
-  }catch{/* External failure does not block the existing internal route. */}
- }
  try{return await runRoutedAI(env.AI,preferred,messages,maxTokens)}
  catch(internalError){
+  if(canOpen){
+   try{
+    const routed=await runOpenRouter(env,query);
+    if(canGemini&&publicReviewNeeded(query)){
+     const draft=usableText(routed.result);
+     if(draft.length<=7000){
+      try{
+       const review=await geminiPublicText(env,query,draft);
+       if(/^PASS[.!]?$/i.test(review))return {...routed,model:routed.model+' · Gemini reviewed'};
+       const revised=review.match(/^REVISED\s*\n(\[lang:[a-z]{2,3}(?:-[a-z]{2,8})?\]\s*\n[\s\S]+)$/i)?.[1];
+       if(revised&&revised.replace(/^\[lang:[^\]]+\]\s*/i,'').trim())return {result:{response:revised},model:'Gemini · Revised OpenRouter draft'};
+      }catch{/* Return the original answer without claiming review. */}
+     }
+    }
+    return routed;
+   }catch{/* External failure does not block the gemini rescue below. */}
+  }
   // Cloudflare models share a quota. Use a different provider only when separately approved.
-  if(canGemini&&!geminiAttempted){
-   geminiAttempted=true;
-   try{const answer=await geminiPublicText(env,query);if(!answer.replace(/^\[lang:[a-z-]+\]\s*/i,'').trim()||answer.startsWith('<think>'))throw Error('Gemini returned no usable answer');return {result:{response:answer},model:'Gemini 3.1 Flash-Lite',fallback:true}}catch{/* Keep the original internal error for the existing UI. */}
+  if(canGemini){
+   try{const answer=await geminiPublicText(env,query);if(!answer.replace(/^\[lang:[a-z-]+\]\s*/i,'').trim()||answer.startsWith('<think>'))throw Error('Gemini returned no usable answer');return {result:{response:answer},model:'Gemini',fallback:true}}catch{/* Keep the original internal error for the existing UI. */}
   }
   throw internalError;
  }
@@ -1408,7 +1407,7 @@ async function aiRoute(req,env,url){
    const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Dar_es_Salaam'});
    try{
      if(deepResearch||agentWeb){const research=await deepSearch(env,searchQuery,{topic:news?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,safe_search:true});webSources=research.sources;researchPartial=research.partial;}else{
-     const sr=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:searchQuery,search_depth:'basic',auto_parameters:false,max_results:navigation?4:6,topic:news&&!navigation?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,include_answer:false,include_raw_content:false,include_images:visual,include_image_descriptions:visual,include_favicon:true,safe_search:true}),signal:AbortSignal.timeout(15000)});
+     const sr=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:searchQuery,search_depth:'basic',auto_parameters:false,max_results:navigation?4:6,topic:news&&!navigation?'news':'general',...(news&&fresh?{time_range:/\b(leo|today)\b/i.test(query)?'day':'week'}:{}),include_published_date:true,include_answer:false,include_raw_content:false,include_images:visual,include_image_descriptions:visual,include_favicon:true,safe_search:true}),signal:AbortSignal.timeout(10000)});
      if(!sr.ok)return response({error:[429,432,433].includes(sr.status)?'Web search limit reached. No paid fallback.':sr.status===401?'Search key unavailable. Check settings.':'Web search temporarily unavailable.'},503);
      const data=await sr.json(),seen=new Set();
      for(const item of Array.isArray(data.results)?data.results.slice(0,6):[]){

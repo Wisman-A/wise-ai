@@ -47,6 +47,10 @@ check('strong fallback chains',()=>assert(w.includes("gpt:['gpt','coder','llama'
 check('openrouter nemotron fallback',()=>assert(w.includes('nvidia/nemotron-3-ultra-550b-a55b:free')&&w.includes("models=['openrouter/free'")));
 check('gemini upgrade with fallback',()=>assert(w.includes("'gemini-3.8-flash'")&&w.includes('WISE_GEMINI_MODEL')&&w.includes("'gemini-3.1-flash-lite'")));
 check('power model owner override documented',()=>assert(w.includes('WISE_OPENAI_MODEL')&&w.includes('WISE_ANTHROPIC_MODEL')&&read('README.md').includes('WISE_OPENAI_MODEL')));
+check('internal engines answer first',()=>{const i=w.indexOf('async function runIntelligentAI'),seg=w.slice(i,w.indexOf('function genericWebRequest'));assert(seg.indexOf('try{return await runRoutedAI')<seg.indexOf('runOpenRouter(env,query)')&&seg.includes('rescue'))});
+check('faster external timeouts',()=>assert(!w.includes('timeout(25000)')&&w.includes('reviewing?10000:15000')&&w.includes('timeout(6000)')&&w.includes('timeout(10000)')));
+check('connect intent opens apps screen',()=>assert(a.includes('connectIntent')&&a.includes('openConnectedApps()')&&a.includes('nihusishe')));
+check('free path hides pricing',()=>assert(read('README.md').includes('no pricing or paid-engine UI anywhere')&&a.includes('powerPaid&&!powerAllowed')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
