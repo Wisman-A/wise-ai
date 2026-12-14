@@ -26,6 +26,10 @@ check('market fallback adapters',()=>assert(w.includes('krakenMarketRead(p,true)
 check('market key gate',()=>assert(w.includes('WISE_MARKET_KEYS_FREE_CONFIRMED')));
 check('integration health',()=>assert(w.includes('async function pluginHealth')&&a.includes('pluginHealthRun')));
 check('connector adapters',()=>assert(w.includes('GOOGLE_CONNECTORS')&&w.includes('githubVerifyInstallation')&&w.includes('EXTERNAL_CONNECTORS')));
+check('power engine paid gates',()=>assert(w.includes('WISE_OPENAI_PAID_CONFIRMED')&&w.includes('WISE_ANTHROPIC_PAID_CONFIRMED')));
+check('power engine providers',()=>assert(w.includes('api.openai.com/v1/chat/completions')&&w.includes('api.anthropic.com/v1/messages')&&w.includes('anthropic-version')));
+check('power engine explicit commands',()=>assert(w.includes('runPowerEngine')&&w.includes('/(gpt|claude)')&&a.includes('/(gpt|claude)')&&a.includes('wise-power-')&&a.includes('!powerManual')&&(a.match(/!powerManual/g)||[]).length>=3));
+check('power engine status and dialog',()=>assert(w.includes('powerEngines')&&a.includes('powerEngines')&&h.includes('powerOpenAIToggle')&&h.includes('powerClaudeToggle')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
