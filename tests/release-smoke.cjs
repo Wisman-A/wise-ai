@@ -60,6 +60,11 @@ check('client account statuses',()=>assert(a.includes('Connected · Owner key ac
 check('client account run path',()=>assert(a.includes('!pluginSelected[5]&&!accountApp')&&a.includes('data.note')&&a.includes('data.statusText')));
 check('capabilities names configured plugins',()=>assert(w.includes('Supabase, Notion, Slack and Figma connect through /plugin only when the owner has set their Worker secrets')&&w.includes('unconfigured app such as Canva')));
 check('tool audit counts updated',()=>assert(read('docs/tool-audit.md').includes('Owner key required (9)')&&read('docs/tool-audit.md').includes('Link-only, not integrated (19)')));
+check('rate limits wired',()=>assert(w.includes('const RATE_MAP=new Map()')&&w.includes("['github-write',10]")&&w.includes("['plugin',30]")&&w.includes("rateLimit('login:'")));
+check('github push secret hardening',()=>assert(w.includes('AKIA[0-9A-Z]{16}')&&w.includes('github_pat_')&&w.includes('credential-looking path')&&w.includes('eyJ[A-Za-z0-9_-]{20,}')));
+check('account errors redacted',()=>assert(w.includes("join('[redacted]')")));
+check('data security documented',()=>assert(read('docs/data-security.md').includes('Data inventory')&&read('docs/data-security.md').includes('never included')&&read('docs/data-security.md').includes('Owner responsibilities')));
+check('browser controls verified',()=>assert(read('web/_headers').includes('frame-ancestors')&&read('web/_headers').includes('connect-src')&&w.includes('HttpOnly; SameSite=Strict')&&w.includes('X-Wise-Session')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
