@@ -32,6 +32,9 @@ check('power engine explicit commands',()=>assert(w.includes('runPowerEngine')&&
 check('power engine status and dialog',()=>assert(w.includes('powerEngines')&&a.includes('powerEngines')&&h.includes('powerOpenAIToggle')&&h.includes('powerClaudeToggle')));
 check('power engine free default',()=>assert(w.includes('runPowerFree')&&w.includes('GPT-OSS 120B · Free')&&w.includes('Qwen 3.8 · Free')&&w.includes('powerReady(env,powerWhich)?await runPowerEngine')&&a.includes('Free stand-in active')&&h.includes('runs free on GPT-OSS 120B')));
 check('power free skips paid consent',()=>assert(a.includes('if(powerPaid&&!powerAllowed(powerWhich)&&!routerOnce)')));
+check('sidebar concept tools open showcase',()=>assert(a.includes("openTool(n)},i));")&&!a.includes("status(n+' · Not connected yet')")));
+check('oauth status explains setup',()=>assert(a.includes('Not connected · Owner OAuth setup required')));
+check('tool audit documented',()=>assert(read('docs/tool-audit.md').includes('50 entries')&&read('docs/tool-audit.md').includes('Concept only')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
