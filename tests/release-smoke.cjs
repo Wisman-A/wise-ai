@@ -42,6 +42,11 @@ check('power automatic web data',()=>assert(w.includes('powerWebContext')&&w.inc
 check('free power speed trim',()=>assert(w.includes('powerTrimHistory')&&w.includes('runPowerFree(env,powerWhich,powerMessages,1800)')));
 check('dev push control wired',()=>assert(h.includes('id="devPush"')&&a.includes("devPush').hidden=!githubWriteReady")&&a.includes("devPush').disabled=devBusy||!githubWriteReady")));
 check('github write gated in status',()=>assert(w.includes('githubWrite:{ready:')&&a.includes('githubWrite?.ready===true')));
+check('engine roster expanded',()=>assert(w.includes("llama:{id:'@cf/meta/llama-3.3-70b-instruct-fp8-fast',label:'Llama 3.3 70B'")&&w.includes("coder:{id:'@cf/qwen/qwen2.5-coder-32b-instruct',label:'Qwen Coder 32B'")));
+check('strong fallback chains',()=>assert(w.includes("gpt:['gpt','coder','llama','gemma']")&&w.includes("qwen:['qwen','llama','gemma']")&&w.includes("fast:['fast','gemma','qwen']")));
+check('openrouter nemotron fallback',()=>assert(w.includes('nvidia/nemotron-3-ultra-550b-a55b:free')&&w.includes("models=['openrouter/free'")));
+check('gemini upgrade with fallback',()=>assert(w.includes("'gemini-3.8-flash'")&&w.includes('WISE_GEMINI_MODEL')&&w.includes("'gemini-3.1-flash-lite'")));
+check('power model owner override documented',()=>assert(w.includes('WISE_OPENAI_MODEL')&&w.includes('WISE_ANTHROPIC_MODEL')&&read('README.md').includes('WISE_OPENAI_MODEL')));
 check('release version consistency',()=>assert([a,h,s].every(x=>x.includes(v))));
 const handoff=new Function(cut(a,'function deepResearchIntent(','\n')+cut(a,'function researchDraft(','function openDeepResearch(')+cut(a,'function toolLaunchBlock(','function launchTool(')+';return {researchDraft,toolLaunchBlock}')();
 const readyState={session:true,busy:false,devBusy:false,pbBusy:false,hostingBusy:false,imageBusy:false,searchEnabled:true};
