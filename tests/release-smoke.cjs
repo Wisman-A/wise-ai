@@ -59,7 +59,7 @@ check('account errors pass through',()=>assert(w.includes('const account=Object.
 check('client account statuses',()=>assert(a.includes('Connected · Owner key active')&&a.includes('ACCOUNT_PLUGIN_IDS')&&a.includes('ACCOUNT_PLUGIN_SETUP')&&a.includes("accountApp?'Run':'Search'")));
 check('client account run path',()=>assert(a.includes('!pluginSelected[5]&&!accountApp')&&a.includes('data.note')&&a.includes('data.statusText')));
 check('capabilities names configured plugins',()=>assert(w.includes('Supabase, Notion, Slack and Figma connect through /plugin only when the owner has set their Worker secrets')&&w.includes('unconfigured app such as Canva')));
-check('tool audit counts updated',()=>assert(read('docs/tool-audit.md').includes('Owner key required (9)')&&read('docs/tool-audit.md').includes('Link-only, not integrated (19)')));
+check('tool audit counts updated',()=>assert(read('docs/tool-audit.md').includes('Owner key required (11)')&&read('docs/tool-audit.md').includes('Link-only, not integrated (17)')));
 check('rate limits wired',()=>assert(w.includes('const RATE_MAP=new Map()')&&w.includes("['github-write',10]")&&w.includes("['plugin',30]")&&w.includes("rateLimit('login:'")));
 check('github push secret hardening',()=>assert(w.includes('AKIA[0-9A-Z]{16}')&&w.includes('github_pat_')&&w.includes('credential-looking path')&&w.includes('eyJ[A-Za-z0-9_-]{20,}')));
 check('account errors redacted',()=>assert(w.includes("join('[redacted]')")));
@@ -110,4 +110,14 @@ check('cinematic style preserved on unrelated edits',()=>assert(filmBrief('Chang
 check('new website opens its workspace after busy clears',()=>assert(a.includes('pendingWebsiteWorkspace={g,chat:id,id:data.message.id}')&&a.includes('render();flushWebsiteWorkspace();')));
 check('workspace retains explicit script permission',()=>assert(a.includes("frame.setAttribute('sandbox','')")&&a.includes("running?'allow-scripts':''")&&a.includes("run.dataset.websiteRun='true'")));
 check('workspace source is displayed as text only',()=>assert(a.includes('source.textContent=artifactContext.artifact.html')&&a.includes('source.hidden=!visible')));
+check('firebase owner-key registered with full setup',()=>{const w=read('worker.js');return w.includes("firebase:{env:['WISE_FIREBASE_PROJECT','WISE_FIREBASE_SERVICE_ACCOUNT']")&&w.includes('async function firebasePlugin')});
+check('firebase JWT signing + Firestore REST endpoints',()=>{const w=read('worker.js');return ['oauth2.googleapis.com/token','RSASSA-PKCS1-v1_5','listCollectionIds','firestore.googleapis.com/v1','fsEncode','fsDecode'].every(x=>w.includes(x))});
+check('trello owner-key registered with commands',()=>{const w=read('worker.js');return w.includes("trello:{env:['WISE_TRELLO_KEY','WISE_TRELLO_TOKEN']")&&w.includes('async function trelloPlugin')&&w.includes('idList')});
+check('client plugin registry includes firebase + trello',()=>a.includes("const ACCOUNT_PLUGIN_IDS=['supabase','notion','slack','figma','firebase','trello'];")&&a.includes('WISE_FIREBASE_SERVICE_ACCOUNT (full service-account JSON)')&&a.includes('WISE_TRELLO_KEY and WISE_TRELLO_TOKEN'));
+check('firebase + trello query examples present',()=>a.includes('add users {')&&a.includes('add Build login -- My Board/Backlog'));
+check('capabilities list firebase + trello',()=>read('worker.js').includes('Supabase, Notion, Slack, Figma, Firebase and Trello when configured'));
+check('audit rows for firebase + trello',()=>{const d=read('docs/tool-audit.md');return d.includes('- Firebase — `WISE_FIREBASE_PROJECT`')&&d.includes('- Trello — `WISE_TRELLO_KEY`')});
+check('readme has 0.8.81 entry',()=>read('README.md').includes('## Core 0.8.81'));
+check('chat export + backup present (verified, not rebuilt)',()=>a.includes("downloadJSON('wise-'")&&a.includes('wise-cloud-backup.json'));
+check('memory edit + delete present (verified, not rebuilt)',()=>a.includes('function memoryRender')&&a.includes('function editMemory')&&a.includes('function deleteMemory'));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');

@@ -48,13 +48,15 @@ History: 0.8.74 made the concept modules open honest showcases; 0.8.80 built all
 ### C1. Public, no setup (10) — work immediately
 GitHub (public repo browse + import), GitLab, Wikipedia, Open Library, PyPI, Binance, Kraken, Coinbase, DEX Screener, Frankfurter.
 
-### C2. Owner key required (9)
+### C2. Owner key required (11)
 - YouTube — `WISE_YOUTUBE_API_KEY`
 - Twelve Data (Gold) — `WISE_TWELVEDATA_API_KEY`
 - Supabase — `WISE_SUPABASE_URL` + `WISE_SUPABASE_KEY` (0.8.78: tables, describe, select rows, service-role inserts via /plugin)
 - Notion — `WISE_NOTION_TOKEN` (+ optional `WISE_NOTION_PARENT` for page creation; share pages with the integration)
 - Slack — `WISE_SLACK_BOT_TOKEN` (channels list/history + post; invite the bot to channels)
 - Figma — `WISE_FIGMA_TOKEN` (file structure summary at depth 3)
+- Firebase — `WISE_FIREBASE_PROJECT` + `WISE_FIREBASE_SERVICE_ACCOUNT` (0.8.81: list collections, read documents, add documents via Firestore REST with service-account JWT signing)
+- Trello — `WISE_TRELLO_KEY` + `WISE_TRELLO_TOKEN` (0.8.81: list boards, read cards by board, create cards)
 - CoinGecko, CoinMarketCap — their demo/API keys
 - FRED — `WISE_FRED_API_KEY`
 All gated by `WISE_MARKET_KEYS_FREE_CONFIRMED=true` (market) or the connector free flag (YouTube). Status shows "Owner API key required · Read only".
@@ -65,8 +67,8 @@ Google Drive, Gmail, Google Calendar (docs/connectors.md), Dropbox (docs/externa
 ### C4. Trading website-only (7) — honest research route
 TradingView, GoCharting, MT5, Forex Factory, Investing.com, CME, Myfxbook: "Official website · Direct feed not connected". The "Research in chat" action drafts a consent-based public web research request — not a datafeed.
 
-### C5. Link-only, not integrated (19) — honest state until built
-Outlook, Canva, Cloudflare, Teams, OneDrive, Trello, Asana, Linear, Vercel, Netlify, Firebase, Spotify, Instagram, Facebook, WhatsApp, Telegram, HeyGen, Adobe Express, Microsoft 365, Google Maps (and any other directory entry without a handler): "Website only · Integration not available". These open the official site only; no account data is read. They keep showing as unavailable until a dedicated, audited integration is built — this is by design, not a bug. (Supabase, Notion, Slack and Figma graduated to owner-key account plugins in 0.8.78.)
+### C5. Link-only, not integrated (17) — honest state until built
+Outlook, Canva, Cloudflare, Teams, OneDrive, Asana, Linear, Vercel, Netlify, Spotify, Instagram, Facebook, WhatsApp, Telegram, HeyGen, Adobe Express, Microsoft 365, Google Maps (and any other directory entry without a handler): "Website only · Integration not available". These open the official site only; no account data is read. They keep showing as unavailable until a dedicated, audited integration is built — this is by design, not a bug. (Supabase, Notion, Slack and Figma graduated in 0.8.78; Firebase and Trello in 0.8.81.)
 
 ## D. Coding / creative / hosting paths
 
