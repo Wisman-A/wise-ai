@@ -33,11 +33,12 @@ Hati hii ndiyo mwelekeo wa kazi zote zinazofuata. Kila release hukaguliwa dhidi 
 | 8 | Google OAuth (Drive/Gmail/Calendar) + Dropbox — PKCE, revoke | **PARTIALLY WORKING** | code ipo (connector-start, PKCE, revoke); **NEEDS LIVE TEST** |
 | 8 | Supabase, Notion, Slack, Figma, Firebase, Trello owner-key | **COMPLETE (offline)** | 11 owner-key plugins (0.8.78→0.8.81); **NEEDS LIVE TEST** kwa kila mmoja (secrets za owner) |
 | 8 | YouTube/GitLab/Wikipedia/OpenLibrary/PyPI public | **COMPLETE** | public routes + quota |
-| 8 | Vercel/Cloudflare scoped deploy, WhatsApp/Telegram, Canva/M365 | **NOT CONNECTED** | C5 link-only (17) |
+| 8 | WhatsApp/Telegram, Canva/M365, Cloudflare scoped | **NOT CONNECTED** | C5 link-only |
+| 8 | Vercel scoped deploy (T9) | **COMPLETE (offline)** | 0.8.83: `/vercel deploy` (chat artifact) + screen list; **NEEDS LIVE TEST** (WISE_VERCEL_TOKEN) |
 | 9 | Hosting publish/unpublish, source review, separate origin/KV, quotas, confirm gate | **COMPLETE** | WISE Hosting; custom domain = owner DNS (dokumenti) |
-| 9 | Hosting logs, version history, rollback | **NOT IMPLEMENTED** | hakuna version history/rollback |
+| 9 | Hosting logs, version history, rollback | **PARTIALLY WORKING** | 0.8.83: version history (KV `ver:*`, last 3) + Rollback (swap, owner confirm); deployment logs bado |
 | 10 | Scheduled jobs + webhook inbox (token, size, TTL, rate) | **COMPLETE** | 0.8.80: cron `17 * * * *`, hook413/429/403, KV, TTL 30d |
-| 10 | Visual workflow builder, outbound webhooks, notifications, dead-letter | **NOT IMPLEMENTED** | inbound tu |
+| 10 | Durable queue retries + dead-letter window (T15) | **PARTIALLY WORKING** | 0.8.83: scheduled jobs retry after 5 min ×3 attempts then cadence window; `attempts`/`retryAt` exposed in job list; workflow builder/outbound bado |
 | 11 | Academy, Cyber Lab, Social Manager, Game Studio (msingi) | **COMPLETE** | 0.8.80 |
 | 11 | Expansions (AI tutor, authorized pentest, official social APIs) | **NOT IMPLEMENTED** | si lazima — wasifu wa wazi |
 | 12–13 | Multi-user roles, owner dashboard (users/usage/errors), registration/reset/Google sign-in, demo tenant, audit_logs/usage_records tables | **NOT IMPLEMENTED** | workspace ya owner mmoja kwa sasa (design); **inahitaji maamuzi ya owner** (§20 Phase 6) |
@@ -69,7 +70,7 @@ Kila kazi = issue moja. Status = §19 labels. Acceptance criteria (AC) fupi.
 |---|---|---|---|
 | T7 | **Live-test Firebase + Trello** (owner aweke secrets; jaribu calls halisi) | HIGH |1 request halisi kila moja; hesabu/makundi halisi yanaonekana; NEEDS LIVE TEST → COMPLETE |
 | T8 | **Live-test Google/Dropbox OAuth** (consent, read, revoke) | HIGH | OAuth kamili + revoke inafanya kazi; tokens hazionyeshwi |
-| T9 | **Vercel scoped integration** — deploy ya tovuti iliyoidhinishwa kwa PAT ya owner (iframe policy ipo) | MED | Site moja ina-deploy; URL inarudi; faili za siri hazipakuliwi |
+| T9 | ~~Vercel scoped integration~~ **DONE 0.8.83** (live test = owner weke WISE_VERCEL_TOKEN)
 | T10 | **Telegram bot feasibility** (official API + consent) | LOW | Utafiti + uamuzi; kama haifai, document |
 
 ### Phase 4 — Developer na Studio
@@ -77,13 +78,13 @@ Kila kazi = issue moja. Status = §19 labels. Acceptance criteria (AC) fupi.
 |---|---|---|---|
 | T11 | Sandboxed build/test execution (browser Worker-side isolated runner kwa JS/HTML tu) | MED | Inaendesha test ndani ya sandbox; hakuna fs/network access |
 | T12 | Full-stack project execution (backend+schema+auth proposal) | MED | Proposal ina frontend/backend/schema; inahitaji review kabla ya kuapply |
-| T13 | Hosting: version history + rollback (KV versions) | MED | Toleo la zamali linaweza kurejeshwa; log ya mabadiliko |
+| T13 | ~~Hosting version history + rollback~~ **DONE 0.8.83** (deployment logs = bado)
 | T14 | Asset library + video timeline | LOW | Assets zinahifadhiwa; timeline editing basics |
 
 ### Phase 5 — Automation na agents
 | ID | Kazi | Sev | AC |
 |---|---|---|---|
-| T15 | Durable queue + retries + dead-letter (KV-backed, attempt counter) | MED | Job inarudia baada ya kushindwa; max attempts; DLQ log |
+| T15 | ~~Durable queue retries~~ **DONE 0.8.83** (dead-letter log = cadence window + lastError)
 | T16 | Workflow builder (trigger → condition → action) + outbound webhooks | MED | Mfano wa workflow unafanya kazi; outbound POST kwa URL ya owner |
 | T17 | Approval + audit trail kwa agent actions (record bila secrets) | MED | Kila action muhimu ina audit row; approval gate inaonekana |
 

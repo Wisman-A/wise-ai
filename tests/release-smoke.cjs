@@ -142,4 +142,26 @@ check('export menu has Markdown and PDF', () => a.includes("add('Export Markdown
 check('model preference cycles and is sent', () => a.includes('wise-model-pref') && a.includes('modelPref===\'auto\'?undefined:modelPref') && h.includes('id="modelPref"'));
 check('attachment 6.2MB guard', () => a.includes('selected.file.size>6200000'));
 check('readme + blueprint + data-security updated for 0.8.82', () => read('README.md').includes('## Core 0.8.82') && read('docs/blueprint-status.md').includes('DONE 0.8.82') && read('docs/data-security.md').includes('Streaming, engine health and attachments (0.8.82)'));
+check('bump: 0.8.83 in app shell', () => a.includes("const APP_VERSION='0.8.83';") && v.includes('0.8.83') && s.includes('wise-core-v0.8.83') && s.includes('const VERSION = \"0.8.83\"'));
+check('vercel owner-key registered + plugin handler', () => {
+  const w = read('worker.js');
+  return w.includes("vercel:{env:['WISE_VERCEL_TOKEN']") && w.includes('async function vercelPlugin') && w.includes("app==='vercel'");
+});
+check('vercel chat deploy sends artifact html only', () => {
+  const w = read('worker.js');
+  return w.includes("/^\\/vercel\\b/i.test(rows[0].content)") && w.includes('parseLiveArtifact(r.content)') && w.includes('api.vercel.com/v13/deployments') && w.includes("files:[{file:'index.html',data:btoa(bin)}]") && w.includes('Only the website HTML was sent');
+});
+check('vercel rate limited', () => read('worker.js').includes("rateLimit('vercel:'+user.id,/^list\\b/i.test(vcmd)?10:5,60000)"));
+check('client vercel registry entries', () => a.includes("'firebase','trello','vercel'") && a.includes('WISE_VERCEL_TOKEN in Cloudflare Worker secrets') && a.includes("vercel:'list'"));
+check('hosting rollback + versions actions', () => {
+  const w = read('worker.js');
+  return w.includes("'versions','rollback'") && w.includes("action==='rollback'") && w.includes("action==='versions'") && w.includes("kv.put('ver:'");
+});
+check('hosting publish keeps version history', () => read('worker.js').includes("old&&String(old.html||'')!==String(a.html||'')") && read('worker.js').includes("while(vers.length>3)vers.shift()"));
+check('client rollback button + handler', () => a.includes("textContent='Rollback'") && a.includes('async function rollbackHostedSite') && a.includes("aiAPI('hosting-rollback'"));
+check('scheduled jobs retry with attempts + retryAt', () => {
+  const w = read('worker.js');
+  return w.includes('job.attempts=(job.attempts||0)+1') && w.includes('job.attempts<3?now+300000:now+windowMs') && w.includes('job.retryAt=0;job.attempts=0') && w.includes('attempts:j.attempts||0,retryAt:j.retryAt||0');
+});
+check('readme + blueprint + data-security updated for 0.8.83', () => read('README.md').includes('## Core 0.8.83') && read('docs/blueprint-status.md').includes('DONE 0.8.83') && read('docs/data-security.md').includes('Vercel deploys and hosting history (0.8.83)'));
 console.log(count+' offline smoke checks passed. Real browser, media, OAuth, provider and deployment tests are separate.');
