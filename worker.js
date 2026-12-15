@@ -626,7 +626,7 @@ async function hostingDigest(value){const bytes=await crypto.subtle.digest('SHA-
 function hostingId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)}
 async function hostingAction(req,env,url,user,headers){
  const origin=hostingOrigin(env,url.origin),action=url.pathname.slice('/api/ai/hosting-'.length);
- if(!['status','publish','unpublish','list'].includes(action))return response({error:'Not found'},404);
+ if(!['status','publish','unpublish','list','versions','rollback'].includes(action))return response({error:'Not found'},404);
  if(action==='status')return response(hostingReadiness(env,url.origin));
  if(!origin)return response({error:'Hosting not connected. Configure the separate hosting Worker, shared KV and free-plan confirmation.'},503);
  const kv=env.WISE_HOSTING_KV;
@@ -644,7 +644,22 @@ async function hostingAction(req,env,url,user,headers){
  if(old&&old.owner!==user.id)return response({error:'Forbidden'},403);
  if(action==='unpublish'){
   if(!old)return response({ok:true,removed:false});
-  await kv.delete(key);return response({ok:true,removed:true});
+  await kv.delete(key);try{await kv.delete('ver:'+id)}catch{}return response({ok:true,removed:true});
+ }
+ if(action==='versions'){
+  let vers=[];try{const vv=await kv.get('ver:'+id,'json');if(Array.isArray(vv))vers=vv}catch{}
+  return response({versions:vers.slice(-3).reverse().map(v=>({title:String(v.title||'Website').slice(0,120),updated:String(v.updated||'')}))});
+ }
+ if(action==='rollback'){
+  if(!old)return response({ok:true,restored:false});
+  let vers=[];try{const vv=await kv.get('ver:'+id,'json');if(Array.isArray(vv))vers=vv}catch{}
+  if(!vers.length)return response({ok:true,restored:false});
+  const prev=vers.pop();
+  if(String(old.html||'')!==String(prev.html||'')){vers.push({title:String(old.title||'Website').slice(0,120),html:String(old.html||''),updated:String(old.updated||new Date().toISOString())});while(vers.length>3)vers.shift()}
+  const restoredAt=new Date().toISOString();
+  await kv.put(key,JSON.stringify({owner:old.owner,title:String(prev.title||old.title||'Website').slice(0,120),html:String(prev.html||''),updated:restoredAt}),{metadata:{owner:old.owner,title:String(prev.title||old.title||'Website').slice(0,120),updated:restoredAt}});
+  try{await kv.put('ver:'+id,JSON.stringify(vers))}catch{}
+  return response({ok:true,restored:true,updated:restoredAt,notice:'Previous hosted version restored. The chat artifact is unchanged; publishing again will overwrite it.'});
  }
  const r=await fetch(BASE+'/rest/v1/wise_messages?select=id,role,content&user_id=eq.'+encodeURIComponent(user.id)+'&id=eq.'+id+'&role=eq.assistant&limit=1',{headers,signal:AbortSignal.timeout(15000)});
  if(!r.ok)return response({error:'Could not load your website.'},503);
@@ -656,6 +671,7 @@ async function hostingAction(req,env,url,user,headers){
   if(!page.list_complete||page.keys.filter(k=>k.metadata?.owner===user.id).length>=20)return response({error:'Hosting limit reached. Unpublish an older website first.'},409);
  }
  const updated=new Date().toISOString();
+ if(old&&String(old.html||'')!==String(a.html||'')){let vers=[];try{const vv=await kv.get('ver:'+id,'json');if(Array.isArray(vv))vers=vv}catch{}vers.push({title:String(old.title||a.title).slice(0,120),html:String(old.html||''),updated:String(old.updated||updated)});while(vers.length>3)vers.shift();try{await kv.put('ver:'+id,JSON.stringify(vers))}catch{}}
  await kv.put(key,JSON.stringify({owner:user.id,title:a.title,html:a.html,updated}),{metadata:{owner:user.id,title:a.title,updated}});
  return response({ok:true,url:origin+'/s/'+id+'/',updated,notice:'Published to storage. Public availability may take time to propagate.'});
 }
@@ -1269,7 +1285,8 @@ const ACCOUNT_APPS={
  slack:{env:['WISE_SLACK_BOT_TOKEN'],setup:'Set WISE_SLACK_BOT_TOKEN (bot token with channels:read, channels:history and chat:write scopes) as a Cloudflare Worker secret and invite the bot to channels.'},
  figma:{env:['WISE_FIGMA_TOKEN'],setup:'Set WISE_FIGMA_TOKEN (Figma personal access token) as a Cloudflare Worker secret.'},
  firebase:{env:['WISE_FIREBASE_PROJECT','WISE_FIREBASE_SERVICE_ACCOUNT'],setup:'Set WISE_FIREBASE_PROJECT (project id) and WISE_FIREBASE_SERVICE_ACCOUNT (the full service-account JSON, one secret) from Firebase console -> Project settings -> Service accounts.'},
- trello:{env:['WISE_TRELLO_KEY','WISE_TRELLO_TOKEN'],setup:'Set WISE_TRELLO_KEY and WISE_TRELLO_TOKEN (Trello API key and token with read + write scopes) as Cloudflare Worker secrets.'}
+ trello:{env:['WISE_TRELLO_KEY','WISE_TRELLO_TOKEN'],setup:'Set WISE_TRELLO_KEY and WISE_TRELLO_TOKEN (Trello API key and token with read + write scopes) as Cloudflare Worker secrets.'},
+ vercel:{env:['WISE_VERCEL_TOKEN'],setup:'Set WISE_VERCEL_TOKEN (Vercel account access token from vercel.com/account/tokens) as a Cloudflare Worker secret. Publishing happens in chat: /vercel deploy publishes the latest website artifact; this screen lists deployments.'}
 };
 function accountReady(env,app){const c=ACCOUNT_APPS[app];return !!c&&c.env.every(k=>typeof env[k]==='string'&&env[k].trim().length>8)}
 function accountSetupError(app){return 'Owner setup required: '+ACCOUNT_APPS[app].setup}
@@ -1393,6 +1410,7 @@ async function readAccountPlugin(app,q,env){
   if(app==='slack')return await slackPlugin(env,q);
   if(app==='firebase')return await firebasePlugin(env,q);
   if(app==='trello')return await trelloPlugin(env,q);
+  if(app==='vercel')return await vercelPlugin(env,q);
   return await figmaPlugin(env,q);
  }catch(e){
   let msg=String(e?.message||'Account plugin failed.');
@@ -1492,6 +1510,18 @@ async function trelloPlugin(env,q){
  }
  throw Error('Use: boards, cards <board>, or add <title> -- <board>/<list>.');
 }
+async function vercelPlugin(env,q){
+ const token=String(env.WISE_VERCEL_TOKEN||'').trim();
+ if(!token)throw Error('Vercel: set WISE_VERCEL_TOKEN (account access token) as a Cloudflare Worker secret. Then use /vercel deploy in chat to publish the latest website artifact.');
+ const api=async(path)=>{const r=await fetch('https://api.vercel.com'+path,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(10000)});const raw=await r.text();if(raw.length>2000000)throw Error('Vercel response too large.');let data=null;try{data=raw?JSON.parse(raw):null}catch{}if(!r.ok){if(r.status===401||r.status===403)throw Error('Vercel token rejected. Check WISE_VERCEL_TOKEN.');throw Error('Vercel request failed (HTTP '+r.status+').')}return data};
+ if(/^(?:list|deployments|orodha)\s*$/i.test(q)||!q.trim()){
+  const data=await api('/v6/deployments?limit=10');
+  const deps=Array.isArray(data?.deployments)?data.deployments.slice(0,10):[];
+  if(!deps.length)return {access:'Vercel · owner token',statusText:'No deployments',note:'No deployments found for this token.',items:[]};
+  return {access:'Vercel · owner token',statusText:deps.length+' deployment(s)',note:'Newest first. Publish new versions in chat with /vercel deploy.',items:deps.map(d=>({title:String(d.name||d.url||'deployment').slice(0,100),description:String(d.readyState||'unknown')+(d.url?' · https://'+d.url:''),url:d.url?'https://'+d.url:'https://vercel.com'}))};
+ }
+ throw Error('Use: list (this screen), or in chat: /vercel deploy (publishes the latest website artifact) and /vercel list.');
+}
 async function readPublicPlugin(data,env){
  if(MARKET_APPS.includes(data?.app))return readMarketPlugin(data,env);
  const {app,q}=publicPluginRequest(data),lang=data.language==='sw'?'sw':'en';if(Object.hasOwn(ACCOUNT_APPS,app))return readAccountPlugin(app,q,env);if(app==='youtube')return readYouTubePublic(q,env);
@@ -1524,7 +1554,7 @@ async function scheduledAction(req,env,user){
  let data;try{data=JSON.parse(raw)}catch{return response({error:'Invalid request'},400)}
  const kv=env.WISE_CONNECTOR_KV,action=String(data?.action||'list');
  const listJobs=async()=>{const out=[];const listed=await kv.list({prefix:'job:'});for(const k of listed.keys||[]){const job=await kv.get(k.name,'json');if(job&&job.userId===user.id)out.push(job)}return out.sort((a,b)=>String(b.created).localeCompare(String(a.created)))};
- if(action==='list')return response({jobs:(await listJobs()).map(j=>({id:j.id,name:j.name,cadence:j.cadence,created:j.created,lastRun:j.lastRun||null,lastError:j.lastError||null}))});
+ if(action==='list')return response({jobs:(await listJobs()).map(j=>({id:j.id,name:j.name,cadence:j.cadence,created:j.created,lastRun:j.lastRun||null,lastError:j.lastError||null,attempts:j.attempts||0,retryAt:j.retryAt||0}))});
  if(action==='create'){
   const name=String(data?.name||'').trim().slice(0,40),prompt=String(data?.prompt||'').trim().slice(0,1500),cadence=data?.cadence==='daily'?'daily':'hourly';
   if(!name||!prompt)return response({error:'Enter a job name and prompt.'},400);
@@ -1547,13 +1577,14 @@ async function runScheduledJobs(env){
   let job=null;try{job=await kv.get(k.name,'json')}catch{}
   if(!job||!job.prompt)continue;
   const last=job.lastRun?.at||0,windowMs=job.cadence==='daily'?86400000:3600000;
-  if(now-last<windowMs)continue;
+  if(job.retryAt){if(now<job.retryAt)continue;if((job.attempts||0)>=3)job.attempts=0}
+  else if(now-last<windowMs)continue;
   try{
    const routed=await runRoutedAI(env.AI,'qwen',[{role:'system',content:'You are the WISE AI scheduled task runner. Answer the owner prompt directly and concisely in the language of the prompt (natural Kiswahili when it is Swahili). Include a [lang:sw] or [lang:en] tag on its own first line. If live data would be required and none is supplied, say so briefly instead of inventing current facts. No preamble.'},{role:'user',content:String(job.prompt)}],1200);
    const text=usableText(routed.result);
    if(!text)throw Error('empty answer');
-   job.lastRun={at:now,text:text.slice(0,2000)};job.lastError=null;
-  }catch(e){job.lastError={at:now,text:String(e?.message||'Run failed').slice(0,200)}}
+   job.lastRun={at:now,text:text.slice(0,2000)};job.lastError=null;job.retryAt=0;job.attempts=0;
+  }catch(e){job.lastError={at:now,text:String(e?.message||'Run failed').slice(0,200)};job.attempts=(job.attempts||0)+1;job.retryAt=job.attempts<3?now+300000:now+windowMs}
   try{await kv.put(k.name,JSON.stringify(job))}catch{}
  }
 }
@@ -1744,6 +1775,37 @@ async function aiRoute(req,env,url){
  }
   const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?output:{user_id:user.id,chat_id:chatId,role:'assistant',...output}),signal:AbortSignal.timeout(15000)});
   if(!saved.ok)return response({error:'Market analysis could not be saved.'},503);const list=await saved.json();if(!list?.[0]?.id)return response({error:'Market analysis could not be saved.'},503);return response({message:list[0],model:output.model});
+ }
+ if(/^\/vercel\b/i.test(rows[0].content)){
+  const vtoken=String(env.WISE_VERCEL_TOKEN||'').trim(),vcmd=rows[0].content.replace(/^\/vercel\s*/i,'').trim();
+  let output;
+  const vsave=async out=>{const saved=await fetch(BASE+'/rest/v1/wise_messages'+(retry?'?id=eq.'+encodeURIComponent(retry.id)+'&chat_id=eq.'+chatId+'&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.assistant':''),{method:retry?'PATCH':'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(retry?out:{user_id:user.id,chat_id:chatId,role:'assistant',...out}),signal:AbortSignal.timeout(15000)});if(!saved.ok)return response({error:'Vercel reply could not be saved.'},503);const vl=await saved.json();if(!vl?.[0]?.id)return response({error:'Vercel reply could not be saved.'},503);return response({message:vl[0],model:out.model})};
+  if(!vtoken)output={content:'[lang:en] Vercel is not configured. The owner must set the WISE_VERCEL_TOKEN Worker secret (Vercel account access token), then use /vercel deploy or /vercel list.',model:'WISE Vercel'};
+  else{
+   const vwait=rateLimit('vercel:'+user.id,/^list\b/i.test(vcmd)?10:5,60000);
+   if(vwait)output={content:'[lang:en] Vercel rate limit. Try again in about '+vwait+' seconds.',model:'WISE Vercel'};
+   else if(/^list\b/i.test(vcmd)){
+    try{const r=await fetch('https://api.vercel.com/v6/deployments?limit=10',{headers:{Authorization:'Bearer '+vtoken},redirect:'error',signal:AbortSignal.timeout(10000)});const raw=await r.text();let data=null;try{data=JSON.parse(raw)}catch{}
+     if(!r.ok)throw Error(r.status===401||r.status===403?'Vercel token rejected. Check WISE_VERCEL_TOKEN.':'Vercel request failed ('+r.status+').');
+     const deps=Array.isArray(data?.deployments)?data.deployments.slice(0,10):[];
+     output={content:deps.length?'[lang:en] Vercel deployments:\n'+deps.map(d=>'- '+(d.name||d.url||'deployment')+' · '+(d.readyState||'unknown')+(d.url?' · https://'+d.url:'')).join('\n'):'[lang:en] No deployments found for this token.',model:'WISE Vercel'};
+    }catch(e){output={content:'[lang:en] '+(String(e.message||'Vercel list failed.')),model:'WISE Vercel'}}
+   }
+   else{
+    const art=rows.slice(1).filter(r=>r.role==='assistant').map(r=>parseLiveArtifact(r.content)).find(Boolean);
+    if(!art)output={content:'[lang:en] No website artifact found in this chat. Create one with /website first, then /vercel deploy.',model:'WISE Vercel'};
+    else try{
+     const slug=String(art.title||'wise-site').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'wise-site';
+     const bytes=new TextEncoder().encode(art.html);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+     const r=await fetch('https://api.vercel.com/v13/deployments',{method:'POST',headers:{Authorization:'Bearer '+vtoken,'Content-Type':'application/json'},body:JSON.stringify({name:slug+'-'+Math.random().toString(36).slice(2,7),files:[{file:'index.html',data:btoa(bin)}],projectSettings:{framework:null},target:'production'}),redirect:'error',signal:AbortSignal.timeout(20000)});
+     const raw=await r.text();let data=null;try{data=JSON.parse(raw)}catch{}
+     if(!r.ok)throw Error(r.status===401||r.status===403?'Vercel token rejected. Check WISE_VERCEL_TOKEN.':r.status===429?'Vercel rate limit. Try later.':'Vercel deploy failed ('+r.status+')'+(data?.error?.message?': '+String(data.error.message).slice(0,200):'.'));
+     const durl=typeof data.url==='string'?data.url:'';
+     output={content:'[lang:en] Deployed to Vercel: '+(durl?'https://'+durl:String(data.name||slug))+'\nOnly the website HTML was sent — no secrets or chat history. Vercel may take a moment to build.',model:'WISE Vercel'};
+    }catch(e){output={content:'[lang:en] '+(String(e.message||'Vercel deploy failed.')),model:'WISE Vercel'}}
+   }
+  }
+  return await vsave(output);
  }
  if(/^\/(?:plugin|plugins)\b/i.test(rows[0].content)){
   let output;try{output=await publicPluginChatAnswer(env,user,rows[0].content,url.origin)}catch(e){return response({error:/^(Use |No public|Provider|Public provider|Enter |GitHub)/.test(String(e.message))?e.message:'Plugin request unavailable.'},503)}
